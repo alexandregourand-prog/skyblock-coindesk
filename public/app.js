@@ -34,6 +34,7 @@ const state = {
     beaconV: false
   },
   paceMode: 'pf', // 'perm' | 'pf' | 'chill'
+  customSuccessRate: null, // null = empirical floor/mode default, or number 0.40..1.00
   compoundBuyMode: 'order',
   compoundMinDepth: 2,
   compoundAlphaOnly: false,
@@ -560,23 +561,43 @@ function renderSubTabs() {
   // === DYNAMIC CONTEXT CALCULATORS ===
   if (tab === 'gameplay') {
     const db = s?.dungeonBenchmarks;
+    const csr = state.customSuccessRate;
     ctx.classList.remove('hidden');
     ctx.innerHTML = `
       <div class="context-controls">
         <label class="inline-control">
-          <span>Party / Pace Model</span>
+          <span>Party / Pace</span>
           <select id="pace-select" class="select-sm">
-            <option value="perm" ${state.paceMode === 'perm' ? 'selected' : ''}>Perm Party / Endgame Sweat (Fastest Cycles)</option>
-            <option value="pf" ${state.paceMode === 'pf' ? 'selected' : ''}>Party Finder / Realistic Avg (Default)</option>
-            <option value="chill" ${state.paceMode === 'chill' ? 'selected' : ''}>Chill / Budget Gear (Conservative)</option>
+            <option value="perm" ${state.paceMode === 'perm' ? 'selected' : ''}>Perm Party / Endgame</option>
+            <option value="pf" ${state.paceMode === 'pf' ? 'selected' : ''}>Party Finder / Realistic</option>
+            <option value="chill" ${state.paceMode === 'chill' ? 'selected' : ''}>Chill / Budget</option>
           </select>
         </label>
-        <span class="val-muted">Accounts for PB→Avg run variance, PF/warp downtime, slayer spawn fees & lobby setup.</span>
+        <label class="inline-control">
+          <span>S+ / Clear Rate</span>
+          <select id="splus-select" class="select-sm">
+            <option value="auto" ${csr == null ? 'selected' : ''}>Empirical by Floor (Auto)</option>
+            <option value="1.0" ${csr === 1.0 ? 'selected' : ''}>100% S+ (Zero Fails)</option>
+            <option value="0.95" ${csr === 0.95 ? 'selected' : ''}>95% S+ (Sweat Perm)</option>
+            <option value="0.85" ${csr === 0.85 ? 'selected' : ''}>85% S+ (Good PF)</option>
+            <option value="0.75" ${csr === 0.75 ? 'selected' : ''}>75% S+ (Avg F7/M7 PF)</option>
+            <option value="0.60" ${csr === 0.60 ? 'selected' : ''}>60% S+ (Scuffed PF)</option>
+            <option value="0.50" ${csr === 0.50 ? 'selected' : ''}>50% S+ (Heavy Throws)</option>
+          </select>
+        </label>
+        <span class="val-muted">Models S+ Bedrock loss, wasted throw/wipe time &amp; extra PF requeue.</span>
       </div>
-      <div><span class="badge badge-gold">${db?.profilesFetched || 0} Endgame Profiles Sampled (&gt;20 Comps · IQR Cleaned)</span></div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        ${db?.paulEzPzActive ? '<span class="badge badge-green">Paul EZPZ +10 Score Active (Fail Rates Halved!)</span>' : ''}
+        <span class="badge badge-gold">${db?.profilesFetched || 0} Endgame Profiles (&gt;20 Comps · IQR)</span>
+      </div>
     `;
     $('pace-select').addEventListener('change', (e) => {
       state.paceMode = e.target.value;
+      renderView();
+    });
+    $('splus-select').addEventListener('change', (e) => {
+      state.customSuccessRate = e.target.value === 'auto' ? null : Number(e.target.value);
       renderView();
     });
   } else if (tab === 'compound') {
@@ -1668,10 +1689,43 @@ function renderSpecialty(s, el) {
   }
 }
 
+function recalcWithSuccessOverride(t, pObj, overrideP) {
+  if (!pObj) return { cph: t.coinsPerHour, rate: 0, sPct: 100, dragPct: 0, cycleLabel: '—' };
+  const emp = t.empirical;
+  if (overrideP == null || !emp?.supportsSuccessOverride) {
+    return {
+      cph: pObj.coinsPerHour,
+      rate: pObj.ratePerHour,
+      sPct: pObj.successRatePct ?? 100,
+      dragPct: pObj.failDragPct ?? 0,
+      cycleLabel: pObj.cycleLabel
+    };
+  }
+  const p = Math.max(0.1, Math.min(1, overrideP));
+  const tOk = pObj.cycleSec || 180;
+  const tFail = pObj.failCycleSec || tOk;
+  const salv = emp.salvageRatio || 0;
+  const expT = p * tOk + (1 - p) * tFail;
+  const effSPlus = (3600 * p) / expT;
+  const rewardEq = (3600 * (p + (1 - p) * salv)) / expT;
+  const naive = 3600 / tOk;
+  const dragPct = Math.max(0, (1 - rewardEq / naive) * 100);
+  const feeDrain = emp.questFee > 0 ? emp.questFee * ((1 - p) / p) : 0;
+  const cph = emp.questFee > 0 ? Math.max(0, (emp.evPerUnit - feeDrain) * effSPlus) : Math.max(0, emp.evPerUnit * rewardEq);
+  return {
+    cph,
+    rate: Number(effSPlus.toFixed(2)),
+    sPct: Math.round(p * 100),
+    dragPct: Number(dragPct.toFixed(1)),
+    cycleLabel: pObj.cycleLabel
+  };
+}
+
 function renderGameplay(s, el) {
   const cat = state.subTab.gameplay;
   const pace = state.paceMode;
   const paceLabel = pace === 'perm' ? 'Perm / Endgame' : pace === 'chill' ? 'Chill / Budget' : 'Realistic / PF';
+  const ovP = state.customSuccessRate;
 
   // Endgame Dungeon Profile Benchmark Strip (visible on ALL or Dungeon)
   let benchHtml = '';
@@ -1681,8 +1735,8 @@ function renderGameplay(s, el) {
     benchHtml = `
       <div class="bench-strip">
         <div class="bench-head">
-          <span class="bench-title">Endgame Dungeon Floor Runtime Benchmarks (&gt;${db.minCompletionsFilter || 20} Completions Filter · Tukey IQR Cleaned)</span>
-          <span class="bench-sub">${db.profilesFetched || 0} live endgame profiles sampled (med Cata ${db.medianSampledCataLevel || '—'}) · Mode: <strong class="val-gold">${paceLabel}</strong></span>
+          <span class="bench-title">Endgame Dungeon Floor Benchmarks (&gt;${db.minCompletionsFilter || 20} Comps · IQR Cleaned · S+ Failure Adjusted)</span>
+          <span class="bench-sub">${db.profilesFetched || 0} live profiles (med Cata ${db.medianSampledCataLevel || '—'}) · Mode: <strong class="val-gold">${paceLabel}</strong> · S+ Rate: <strong class="val-gold">${ovP != null ? `${Math.round(ovP * 100)}% (Custom)` : 'Empirical/Floor'}</strong></span>
         </div>
         <div class="bench-grid">
           ${order
@@ -1690,15 +1744,25 @@ function renderGameplay(s, el) {
               const b = db.floors[fl];
               if (!b) return '';
               const p = b.paces[pace] || b.paces.pf;
+              let effRate = p.runsPerHour;
+              let sPct = p.sPlusRatePct;
+              let dragPct = p.failDragPct;
+              if (ovP != null) {
+                const expT = ovP * p.totalCycleSec + (1 - ovP) * p.failCycleSec;
+                effRate = Number(((3600 * ovP) / expT).toFixed(2));
+                const req = (3600 * (ovP + (1 - ovP) * (b.salvageRatio || 0))) / expT;
+                sPct = Math.round(ovP * 100);
+                dragPct = Number(Math.max(0, (1 - req / p.naiveRunsPerHour) * 100).toFixed(1));
+              }
               return `
                 <div class="bench-card">
                   <div class="bench-floor">
                     <span>${fl}</span>
-                    <span class="badge ${b.isLiveSampled ? 'badge-green' : 'badge-muted'}" style="font-size:10px;">${b.isLiveSampled ? `n=${b.profilesOver20} (>20)` : 'Empirical'}</span>
+                    <span class="badge ${sPct >= 90 ? 'badge-green' : sPct >= 75 ? 'badge-amber' : 'badge-red'}" style="font-size:10px;">${sPct}% S+ · n=${b.profilesOver20}</span>
                   </div>
                   <div class="bench-metric">Med PB: <strong style="color:var(--text-primary);">${fmtSec(b.pbMedianSec)}</strong> <span class="val-muted">(${fmtSec(b.pbQ1Sec)}–${fmtSec(b.pbQ3Sec)})</span></div>
-                  <div class="bench-metric">Real Cycle: <strong class="val-gold">${p.cycleLabel}</strong> · <strong>${p.runsPerHour}/hr</strong></div>
-                  <div style="font-size:10.5px; color:var(--text-muted);">${b.medianCompletions ? `Med ${b.medianCompletions} runs · Cata ${b.medianCataLevel}` : 'PB × mult + downtime'}</div>
+                  <div class="bench-metric">Eff. S+: <strong class="val-gold">${effRate}/hr</strong> <span class="val-muted">(${p.cycleLabel})</span></div>
+                  <div style="font-size:10.5px; color:var(--text-muted);">${dragPct > 0 ? `<span style="color:var(--amber);">−${dragPct}% fail drag</span> · ` : ''}Med ${b.medianCompletions} runs · Cata ${b.medianCataLevel}</div>
                 </div>
               `;
             })
@@ -1711,9 +1775,10 @@ function renderGameplay(s, el) {
   const rows = s.activeTasks
     .map((t) => {
       const pObj = t.empirical?.paces?.[pace];
-      const adjCph = pObj ? pObj.coinsPerHour : t.coinsPerHour;
-      const cycleText = pObj ? `${pObj.cycleLabel} · ${pObj.ratePerHour} ${t.empirical.unitLabel}` : '—';
-      return { ...t, adjCph, cycleText, activePaceObj: pObj };
+      const adj = recalcWithSuccessOverride(t, pObj, ovP);
+      const sTag = t.empirical?.supportsSuccessOverride ? ` · ${adj.sPct}% ok` : '';
+      const cycleText = pObj ? `${adj.cycleLabel} · ${adj.rate} ${t.empirical.unitLabel}${sTag}` : '—';
+      return { ...t, adjCph: adj.cph, adjMeta: adj, cycleText, activePaceObj: pObj };
     })
     .filter((t) => {
       if (cat !== 'ALL' && t.category !== cat) return false;
@@ -1736,7 +1801,7 @@ function renderGameplay(s, el) {
             <th>Method &amp; Location</th>
             <th>Category / Status</th>
             <th class="num">${paceLabel} Coins/Hr</th>
-            <th class="num">Empirical Cycle</th>
+            <th class="num">Eff. Rate &amp; S+ %</th>
             <th class="num">Sample</th>
             <th>Formula</th>
           </tr>
@@ -1759,7 +1824,12 @@ function renderGameplay(s, el) {
                   ${t.available ? '<span style="font-size:10.5px; color:var(--green);">Available</span>' : '<span style="font-size:10.5px; color:var(--amber);">Event-Gated</span>'}
                 </div>
               </td>
-              <td class="num val-gold">${fmtCoins(t.adjCph)}/hr</td>
+              <td class="num">
+                <div class="cost-compare">
+                  <span class="val-gold">${fmtCoins(t.adjCph)}/hr</span>
+                  ${t.adjMeta.dragPct > 0 ? `<span style="font-size:10.5px; color:var(--amber);">−${t.adjMeta.dragPct}% fail drag</span>` : ''}
+                </div>
+              </td>
               <td class="num val-muted" style="font-size:12px;">${esc(t.cycleText)}</td>
               <td class="num val-muted">${t.contributors}p · ${t.communityTrackedHours.toFixed(0)}h</td>
               <td><button class="btn-exec" type="button">Math →</button></td>
@@ -1782,7 +1852,7 @@ function renderGameplay(s, el) {
         t.playbook,
         [
           { label: `${paceLabel} / Hr`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
-          { label: 'Active Pace', val: t.activePaceObj?.cycleLabel || '—' },
+          { label: t.empirical?.supportsSuccessOverride ? 'S+ / Clear Rate' : 'Active Pace', val: t.empirical?.supportsSuccessOverride ? `${t.adjMeta.sPct}% (−${t.adjMeta.dragPct}% drag)` : t.adjMeta.cycleLabel },
           { label: 'Tracked Sample', val: `${t.contributors}p (${t.communityTrackedHours.toFixed(0)}h)` }
         ],
         { drops: t.drops, requirements: t.requirements, cphBreakdown: t.cphBreakdown, empirical: t.empirical }
@@ -2217,6 +2287,7 @@ function renderDrawerBody() {
                           <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">${esc(p.label)}</div>
                           <div class="mono val-gold" style="font-size:13.5px; margin-top:2px;">${fmtCoins(p.coinsPerHour)}/hr</div>
                           <div class="mono" style="font-size:11px; color:var(--text-secondary);">${esc(p.cycleLabel)} · ${p.ratePerHour} ${esc(row.extra.empirical.unitLabel)}</div>
+                          ${p.successRatePct != null && p.successRatePct < 100 ? `<div class="mono" style="font-size:10.5px; color:var(--amber); margin-top:2px;">${p.successRatePct}% S+/ok (−${p.failDragPct}% fail drag)</div>` : ''}
                         </div>
                       `;
                     })

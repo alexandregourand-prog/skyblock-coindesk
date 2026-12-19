@@ -418,6 +418,7 @@ export class SkyBlockEngine {
   recomputeAndBroadcast() {
     const now = Date.now();
     const mayor = this.getMayorContext();
+    this.dungeonBenchmarks = loadDungeonBenchmarks(mayor);
     const baseBzTax = 0.0125 * (mayor.isDerpy ? 2 : 1);
     const bzProducts = this.raw.bazaar?.products || {};
 
