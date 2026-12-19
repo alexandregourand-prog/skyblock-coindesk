@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyBlock CoinDesk — Live Hypixel SkyBlock Profit & Execution Terminal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312161d'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23e0a82e'%3ESC%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Real-time Hypixel SkyBlock economic aggregator tracking the highest-revenue actions across Bazaar, Auction House, Craft, Forge, Kat, Bits, NPCs, Minions, and 200+ active gameplay methods with <=20s live refresh and step-by-step wiki playbooks." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SC</div>
+        <div class="brand-text">
+          <span class="brand-name">SkyBlock CoinDesk</span>
+          <span class="brand-sub">Live Economy Terminal</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Primary sections">
+        <div class="nav-group-label">Profit Intelligence</div>
+        <button class="nav-btn active" data-tab="radar" id="nav-radar">
+          <span class="nav-title">Profit Radar</span>
+          <span class="nav-count" id="cnt-radar">—</span>
+        </button>
+        <button class="nav-btn" data-tab="bazaar" id="nav-bazaar">
+          <span class="nav-title">Bazaar Spreads</span>
+          <span class="nav-count" id="cnt-bazaar">—</span>
+        </button>
+        <button class="nav-btn" data-tab="npc" id="nav-npc">
+          <span class="nav-title">Reverse NPC & Shops</span>
+          <span class="nav-count" id="cnt-npc">—</span>
+        </button>
+        <button class="nav-btn" data-tab="craft-forge" id="nav-craft-forge">
+          <span class="nav-title">Craft & Forge</span>
+          <span class="nav-count" id="cnt-craft-forge">—</span>
+        </button>
+        <button class="nav-btn" data-tab="compound" id="nav-compound">
+          <span class="nav-title">Compound Recipes</span>
+          <span class="nav-count" id="cnt-compound">—</span>
+        </button>
+        <button class="nav-btn" data-tab="kat-bits" id="nav-kat-bits">
+          <span class="nav-title">Kat Pets & Bits Shop</span>
+          <span class="nav-count" id="cnt-kat-bits">—</span>
+        </button>
+        <button class="nav-btn" data-tab="specialty" id="nav-specialty">
+          <span class="nav-title">Fusions, Books & Copper</span>
+          <span class="nav-count" id="cnt-specialty">—</span>
+        </button>
+
+        <div class="nav-group-label">Active & Passive Grinding</div>
+        <button class="nav-btn" data-tab="gameplay" id="nav-gameplay">
+          <span class="nav-title">Active Methods (Wiki)</span>
+          <span class="nav-count" id="cnt-gameplay">—</span>
+        </button>
+        <button class="nav-btn" data-tab="minions" id="nav-minions">
+          <span class="nav-title">Passive Minions</span>
+          <span class="nav-count" id="cnt-minions">—</span>
+        </button>
+
+        <div class="nav-group-label">Market Telemetry</div>
+        <button class="nav-btn" data-tab="movers" id="nav-movers">
+          <span class="nav-title">Movers & Live AH Tape</span>
+          <span class="nav-count" id="cnt-movers">—</span>
+        </button>
+        <button class="nav-btn" data-tab="sources" id="nav-sources">
+          <span class="nav-title">Databases & Live Feeds</span>
+          <span class="nav-count" id="cnt-sources">28</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mayor-card" id="mayor-card">
+          <div class="mayor-header">
+            <span class="mayor-label">Active Mayor</span>
+            <span class="mayor-year" id="mayor-year">Year —</span>
+          </div>
+          <div class="mayor-name" id="mayor-name">Loading...</div>
+          <div class="mayor-minister" id="mayor-minister"></div>
+          <ul class="mayor-impacts" id="mayor-impacts"></ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Live Telemetry Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation">Menu</button>
+          <div class="live-status-group">
+            <span class="status-dot" id="sse-dot"></span>
+            <span class="status-label" id="sse-label">Connecting...</span>
+            <span class="sep">·</span>
+            <span class="mono-stat" id="tick-stat">Tick #0</span>
+            <span class="sep">·</span>
+            <span class="mono-stat" id="upstream-age">BZ Age: —</span>
+            <span class="sep hide-sm">·</span>
+            <span class="mono-stat hide-sm" id="countdown-label">Next refresh: —</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <label class="inline-control" for="poll-select">
+            <span>Cadence</span>
+            <select id="poll-select" class="select-sm">
+              <option value="5">5s</option>
+              <option value="10">10s</option>
+              <option value="12" selected>12s</option>
+              <option value="15">15s</option>
+              <option value="20">20s (max)</option>
+            </select>
+          </label>
+          <label class="inline-control hide-sm" for="tax-select">
+            <span>BZ Tax</span>
+            <select id="tax-select" class="select-sm">
+              <option value="0.0125" selected>1.25% (Base)</option>
+              <option value="0.01125">1.125% (Flipper I)</option>
+              <option value="0.01">1.00% (Flipper II)</option>
+            </select>
+          </label>
+          <button class="btn-secondary" id="btn-refresh" title="Force immediate poll">Refresh</button>
+          <button class="btn-secondary" id="btn-theme" title="Switch Light / Dark theme">Light</button>
+        </div>
+        <div class="countdown-track"><div class="countdown-bar" id="countdown-bar"></div></div>
+      </header>
+
+      <!-- Main Scroll Content -->
+      <main class="content" id="main-content">
+        <!-- Page Heading + KPI Strip -->
+        <section class="page-header">
+          <div>
+            <h1 id="page-title">Profit Radar — Highest-Revenue SkyBlock Actions</h1>
+            <p class="page-subtitle" id="page-subtitle">
+              Unified live feed merging Hypixel API v2, SkyCofl, NEU-REPO, SkyHanni, and SkyHelperBot every ≤20s. Click any row for step-by-step execution instructions, live charts, and wiki guides.
+            </p>
+          </div>
+        </section>
+
+        <!-- Summary KPI Bar (visible on Radar) -->
+        <section class="kpi-strip" id="kpi-strip">
+          <article class="kpi-card clickable" id="kpi-top-overall">
+            <div class="kpi-label">Top Action Right Now</div>
+            <div class="kpi-value gold" id="kpi-overall-val">—</div>
+            <div class="kpi-meta" id="kpi-overall-meta">Loading live feeds...</div>
+          </article>
+          <article class="kpi-card clickable" id="kpi-top-bz">
+            <div class="kpi-label">Best Non-Manipulated Bazaar Flip</div>
+            <div class="kpi-value green" id="kpi-bz-val">—</div>
+            <div class="kpi-meta" id="kpi-bz-meta">—</div>
+          </article>
+          <article class="kpi-card clickable" id="kpi-top-revnpc">
+            <div class="kpi-label">Best Risk-Free Reverse NPC</div>
+            <div class="kpi-value green" id="kpi-revnpc-val">—</div>
+            <div class="kpi-meta" id="kpi-revnpc-meta">—</div>
+          </article>
+          <article class="kpi-card clickable" id="kpi-top-cookie">
+            <div class="kpi-label">Booster Cookie / Best Bit Value</div>
+            <div class="kpi-value gold" id="kpi-cookie-val">—</div>
+            <div class="kpi-meta" id="kpi-cookie-meta">—</div>
+          </article>
+        </section>
+
+        <!-- Dynamic Filter / Controls Bar -->
+        <section class="toolbar" id="toolbar">
+          <div class="toolbar-left">
+            <input type="search" id="search-input" class="search-input" placeholder="Search item, method, NPC, zone, or category..." aria-label="Search opportunities" />
+            <div class="sub-tabs" id="sub-tabs"></div>
+          </div>
+          <div class="toolbar-right" id="toolbar-right">
+            <label class="inline-control" for="purse-select" id="wrap-purse">
+              <span>Purse</span>
+              <select id="purse-select" class="select-sm">
+                <option value="Infinity" selected>Any Budget</option>
+                <option value="5000000">≤ 5M (Early)</option>
+                <option value="50000000">≤ 50M (Mid)</option>
+                <option value="250000000">≤ 250M (Late)</option>
+                <option value="1000000000">≤ 1B (Endgame)</option>
+              </select>
+            </label>
+            <label class="inline-control" for="effort-select" id="wrap-effort">
+              <span>Style</span>
+              <select id="effort-select" class="select-sm">
+                <option value="all" selected>All Styles</option>
+                <option value="Active Gameplay">Active Gameplay</option>
+                <option value="Active Trading">Active Trading</option>
+                <option value="Zero-Risk Arbitrage">Zero-Risk Arbitrage</option>
+                <option value="Passive Time-Gated">Passive Time-Gated</option>
+                <option value="Passive Offline">Passive Offline</option>
+              </select>
+            </label>
+            <label class="checkbox-control" id="wrap-manip">
+              <input type="checkbox" id="hide-manip" checked />
+              <span>Hide Manipulated</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Specialized Settings Strip (shown dynamically for Forge / Bits / Minions) -->
+        <section class="context-bar hidden" id="context-bar"></section>
+
+        <!-- Primary Data Panel -->
+        <section class="table-panel" id="view-container">
+          <div class="loading-state">Connecting to live Hypixel SkyBlock & Coflnet streams...</div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Execution Playbook & Live Chart Slide-Over Drawer -->
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <aside class="drawer hidden" id="playbook-drawer" aria-label="Action execution playbook">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-eyebrow" id="drawer-eyebrow">Execution Playbook</div>
+        <h2 class="drawer-title" id="drawer-title">—</h2>
+      </div>
+      <button class="btn-close" id="drawer-close" aria-label="Close playbook">Close</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "skyblock-profit-tracker",
+  "version": "1.0.0",
+  "description": "Live Hypixel SkyBlock economic aggregator and profit action tracker with <=20s refresh cadence and execution playbooks",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,1733 @@
+{
+  "updatedAt": "2026-12-19",
+  "count": 54,
+  "minions": [
+    {
+      "id": "SHEEP_T12",
+      "prefix": "SHEEP",
+      "name": "Sheep Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 9.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "MUTTON",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_MUTTON",
+          "ratio": 160,
+          "npc": 5
+        },
+        {
+          "rawTag": "WOOL",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_WOOL",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "MUTTON": 960,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_MUTTON": 992,
+        "ENCHANTED_COOKED_MUTTON": 8
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Top post-2025 passive minion: eligible for BOTH Berberis Fuel Injector (+15% & Lush Berberis) AND Corrupt Soil!"
+    },
+    {
+      "id": "SLIME_T11",
+      "prefix": "SLIME",
+      "name": "Slime Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "SLIME_BALL",
+          "qty": 1.8,
+          "compactedTag": "ENCHANTED_SLIME_BALL",
+          "ratio": 160,
+          "npc": 5
+        }
+      ],
+      "craftMaterials": {
+        "SLIME_BALL": 1072,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_SLIME_BALL": 992,
+        "ENCHANTED_SLIME_BLOCK": 8
+      },
+      "t12VendorCoins": 0,
+      "note": "Post-Jan 2025 Nerf: Corrupted Fragment NPC dropped 20c \u2192 1c, so Sulphur (10c NPC / BZ) & Slimeballs carry revenue."
+    },
+    {
+      "id": "TARANTULA_T11",
+      "prefix": "TARANTULA",
+      "name": "Tarantula Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 10.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "STRING",
+          "qty": 3.16,
+          "compactedTag": "ENCHANTED_STRING",
+          "ratio": 160.0,
+          "npc": 3
+        },
+        {
+          "rawTag": "SPIDER_EYE",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_SPIDER_EYE",
+          "ratio": 160,
+          "npc": 3
+        },
+        {
+          "rawTag": "IRON_INGOT",
+          "qty": 0.2,
+          "compactedTag": "ENCHANTED_IRON",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "TARANTULA_WEB": 948,
+        "ENCHANTED_FERMENTED_SPIDER_EYE": 1,
+        "TARANTULA_SILK": 889
+      },
+      "t12VendorCoins": 0,
+      "note": "High drop count (4.36 items/harvest) makes Diamond Spreading & Corrupt Soil scale strongly; expensive T11 setup."
+    },
+    {
+      "id": "TARANTULA_T12",
+      "prefix": "TARANTULA",
+      "name": "Tarantula Minion",
+      "tier": 12,
+      "category": "Combat",
+      "baseCooldownSec": 8.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "STRING",
+          "qty": 3.16,
+          "compactedTag": "ENCHANTED_STRING",
+          "ratio": 160.0,
+          "npc": 3
+        },
+        {
+          "rawTag": "SPIDER_EYE",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_SPIDER_EYE",
+          "ratio": 160,
+          "npc": 3
+        },
+        {
+          "rawTag": "IRON_INGOT",
+          "qty": 0.2,
+          "compactedTag": "ENCHANTED_IRON",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "TARANTULA_WEB": 948,
+        "ENCHANTED_FERMENTED_SPIDER_EYE": 1,
+        "TARANTULA_SILK": 889,
+        "GENERATOR_UPGRADE_STONE_TARANTULA_12": 1
+      },
+      "t12VendorCoins": 5000000,
+      "note": "Fastest Spider/Mob minion (8s base) \u2014 endgame setup cost."
+    },
+    {
+      "id": "REVENANT_T12",
+      "prefix": "REVENANT",
+      "name": "Revenant Minion",
+      "tier": 12,
+      "category": "Combat",
+      "baseCooldownSec": 8.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "ROTTEN_FLESH",
+          "qty": 3.16,
+          "compactedTag": "ENCHANTED_ROTTEN_FLESH",
+          "ratio": 160,
+          "npc": 2
+        },
+        {
+          "rawTag": "DIAMOND",
+          "qty": 0.2,
+          "compactedTag": "ENCHANTED_DIAMOND",
+          "ratio": 160,
+          "npc": 8
+        }
+      ],
+      "craftMaterials": {
+        "REVENANT_FLESH": 948,
+        "CRYSTALLIZED_HEART": 1,
+        "REVENANT_VISCERA": 889,
+        "GENERATOR_UPGRADE_STONE_REVENANT_12": 1
+      },
+      "t12VendorCoins": 5000000,
+      "note": "Requires Zombie Slayer 9 for T12. Very fast 8s base cooldown + Combat XP."
+    },
+    {
+      "id": "VOIDLING_T11",
+      "prefix": "VOIDLING",
+      "name": "Voidling Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 24.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "OBSIDIAN",
+          "qty": 2.5,
+          "compactedTag": "ENCHANTED_OBSIDIAN",
+          "ratio": 160,
+          "npc": 7
+        },
+        {
+          "rawTag": "QUARTZ",
+          "qty": 0.4,
+          "compactedTag": "ENCHANTED_QUARTZ",
+          "ratio": 160,
+          "npc": 4
+        },
+        {
+          "rawTag": "ENCHANTED_ENDER_PEARL",
+          "qty": 0.0625,
+          "compactedTag": "ENCHANTED_ENDER_PEARL",
+          "ratio": 1,
+          "npc": 140
+        }
+      ],
+      "craftMaterials": {
+        "NULL_SPHERE": 948,
+        "NULL_OVOID": 889
+      },
+      "t12VendorCoins": 0,
+      "note": "Produces Obsidian, Quartz & Ender Pearls; high Bazaar value when Obsidian/Quartz spike."
+    },
+    {
+      "id": "VAMPIRE_T11",
+      "prefix": "VAMPIRE",
+      "name": "Vampire Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 95.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "HEMOVIBE",
+          "qty": 1.0,
+          "compactedTag": "HEMOGLASS",
+          "ratio": 160,
+          "npc": 100
+        }
+      ],
+      "craftMaterials": {
+        "HEMOVIBE": 1072,
+        "BAT_PERSON_HELMET": 1,
+        "HEMOGLASS": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "Produces Hemovibes (compacted to Hemoglass). Very high BZ price per drop, slower 95s cycle."
+    },
+    {
+      "id": "INFERNO_T11",
+      "prefix": "INFERNO",
+      "name": "Inferno Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 697.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "CRUDE_GABAGOOL",
+          "qty": 1.0,
+          "compactedTag": "CRUDE_GABAGOOL",
+          "ratio": 1,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "DERELICT_ASHE": 400,
+        "MOLTEN_POWDER": 1272,
+        "INFERNO_VERTEX": 112,
+        "INFERNO_APEX": 1
+      },
+      "t12VendorCoins": 0,
+      "note": "Base Crude Gabagool shown; with Hypergolic Fuel + 10+ Inferno minions (Rising Celsius +180%), Apex/Pepper RNG adds huge variable profit + fuel cost."
+    },
+    {
+      "id": "MYCELIUM_T12",
+      "prefix": "MYCELIUM",
+      "name": "Mycelium Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 11.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "MYCEL",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_MYCELIUM",
+          "ratio": 160,
+          "npc": 5
+        }
+      ],
+      "craftMaterials": {
+        "MYCEL": 848,
+        "WOOD_SPADE": 1,
+        "ENCHANTED_MYCELIUM": 1008,
+        "ENCHANTED_MYCELIUM_CUBE": 24
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Requires 12,000 Mage Reputation for T12. Consistently top Bazaar Mining minion."
+    },
+    {
+      "id": "RED_SAND_T12",
+      "prefix": "RED_SAND",
+      "name": "Red Sand Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 11.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "SAND:1",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_RED_SAND",
+          "ratio": 160,
+          "npc": 5
+        }
+      ],
+      "craftMaterials": {
+        "SAND-1": 848,
+        "WOOD_SPADE": 1,
+        "ENCHANTED_RED_SAND": 1008,
+        "ENCHANTED_RED_SAND_CUBE": 24
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Requires 12,000 Barbarian Reputation for T12. Top Bazaar Mining minion alongside Mycelium."
+    },
+    {
+      "id": "SNOW_T11",
+      "prefix": "SNOW",
+      "name": "Snow Minion",
+      "tier": 11,
+      "category": "Mining",
+      "baseCooldownSec": 6.5,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "SNOW_BALL",
+          "qty": 4.0,
+          "compactedTag": "ENCHANTED_SNOW_BLOCK",
+          "ratio": 640,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "SNOW_BLOCK": 992,
+        "ENCHANTED_SNOW_BLOCK": 248
+      },
+      "t12VendorCoins": 0,
+      "note": "Classic Mining XP + Diamond Spreading workhorse (4 drops/harvest = 4x Diamond Spreading procs)."
+    },
+    {
+      "id": "SNOW_T12",
+      "prefix": "SNOW",
+      "name": "Snow Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 5.8,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "SNOW_BALL",
+          "qty": 4.0,
+          "compactedTag": "ENCHANTED_SNOW_BLOCK",
+          "ratio": 640,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "SNOW_BLOCK": 992,
+        "ENCHANTED_SNOW_BLOCK": 248
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Upgraded 5.8s base action time via North Stars/Jerry Workshop."
+    },
+    {
+      "id": "CLAY_T11",
+      "prefix": "CLAY",
+      "name": "Clay Minion",
+      "tier": 11,
+      "category": "Fishing",
+      "baseCooldownSec": 16.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "CLAY_BALL",
+          "qty": 4.0,
+          "compactedTag": "ENCHANTED_CLAY_BALL",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "CLAY_BALL": 1072,
+        "WOOD_SPADE": 1,
+        "ENCHANTED_CLAY_BALL": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "Reliable budget Fishing XP + NPC-stable minion (4 drops/harvest)."
+    },
+    {
+      "id": "CLAY_T12",
+      "prefix": "CLAY",
+      "name": "Clay Minion",
+      "tier": 12,
+      "category": "Fishing",
+      "baseCooldownSec": 14.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "CLAY_BALL",
+          "qty": 4.0,
+          "compactedTag": "ENCHANTED_CLAY_BALL",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "CLAY_BALL": 1072,
+        "WOOD_SPADE": 1,
+        "ENCHANTED_CLAY_BALL": 1016,
+        "GENERATOR_UPGRADE_STONE_CLAY_12": 1
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Upgraded 14s Clay Minion XII for passive Fishing XP."
+    },
+    {
+      "id": "GHAST_T12",
+      "prefix": "GHAST",
+      "name": "Ghast Minion",
+      "tier": 12,
+      "category": "Combat",
+      "baseCooldownSec": 30.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "GHAST_TEAR",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_GHAST_TEAR",
+          "ratio": 5,
+          "npc": 16
+        }
+      ],
+      "craftMaterials": {
+        "GHAST_TEAR": 960,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_GHAST_TEAR": 768,
+        "SILVER_FANG": 992
+      },
+      "t12VendorCoins": 0,
+      "note": "Strong Bazaar value for Enchanted Ghast Tears (Silver Fang / Whip / Alchemy demand)."
+    },
+    {
+      "id": "MAGMA_CUBE_T12",
+      "prefix": "MAGMA_CUBE",
+      "name": "Magma Cube Minion",
+      "tier": 12,
+      "category": "Combat",
+      "baseCooldownSec": 16.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "MAGMA_CREAM",
+          "qty": 1.8,
+          "compactedTag": "ENCHANTED_MAGMA_CREAM",
+          "ratio": 160,
+          "npc": 8
+        }
+      ],
+      "craftMaterials": {
+        "MAGMA_CREAM": 1072,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_MAGMA_CREAM": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "Strong post-2025 mob minion with 1.8 drops/harvest + Magma Cream BZ demand."
+    },
+    {
+      "id": "BLAZE_T12",
+      "prefix": "BLAZE",
+      "name": "Blaze Minion",
+      "tier": 12,
+      "category": "Combat",
+      "baseCooldownSec": 15.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "BLAZE_ROD",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_BLAZE_POWDER",
+          "ratio": 160,
+          "npc": 9
+        }
+      ],
+      "craftMaterials": {
+        "BLAZE_ROD": 1072,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_BLAZE_POWDER": 992,
+        "ENCHANTED_BLAZE_ROD": 8
+      },
+      "t12VendorCoins": 0,
+      "note": "Steady demand from Frozen Blaze & Blaze Slayer crafts."
+    },
+    {
+      "id": "FLOWER_T12",
+      "prefix": "FLOWER",
+      "name": "Flower Minion",
+      "tier": 12,
+      "category": "Foraging",
+      "baseCooldownSec": 15.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "YELLOW_FLOWER",
+          "qty": 0.5,
+          "compactedTag": "ENCHANTED_DANDELION",
+          "ratio": 160,
+          "npc": 1
+        },
+        {
+          "rawTag": "RED_ROSE",
+          "qty": 0.5,
+          "compactedTag": "ENCHANTED_POPPY",
+          "ratio": 576.0,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "YELLOW_FLOWER": 992,
+        "ENCHANTED_DANDELION": 992,
+        "ENCHANTED_POPPY": 24
+      },
+      "t12VendorCoins": 0,
+      "note": "Obtained via Dark Auction; high Enchanted Dandelion/Poppy Bazaar value."
+    },
+    {
+      "id": "MELON_T12",
+      "prefix": "MELON",
+      "name": "Melon Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 10.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "MELON",
+          "qty": 4.5,
+          "compactedTag": "ENCHANTED_MELON",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "MELON": 768,
+        "WOOD_HOE": 1,
+        "MELON_BLOCK": 896,
+        "ENCHANTED_MELON": 960,
+        "ENCHANTED_MELON_BLOCK": 24
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Best Farming XP minion; 4.5 drops/harvest + Berberis Fuel Injector eligible."
+    },
+    {
+      "id": "PUMPKIN_T12",
+      "prefix": "PUMPKIN",
+      "name": "Pumpkin Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "PUMPKIN",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_PUMPKIN",
+          "ratio": 160,
+          "npc": 10
+        }
+      ],
+      "craftMaterials": {
+        "PUMPKIN": 1072,
+        "WOOD_HOE": 1,
+        "ENCHANTED_PUMPKIN": 1016
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Budget Farming minion with strong NPC floor (10c) & Berberis support."
+    },
+    {
+      "id": "WHEAT_T12",
+      "prefix": "WHEAT",
+      "name": "Wheat Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 7.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires dirt or soil nearby so wheat can be planted. Minions also work when you are offline!  Time Between Actions: 7s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "WHEAT",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_WHEAT",
+          "ratio": 160,
+          "npc": 6
+        },
+        {
+          "rawTag": "SEEDS",
+          "qty": 1.5,
+          "compactedTag": "ENCHANTED_SEEDS",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "WHEAT": 1072,
+        "WOOD_HOE": 1,
+        "ENCHANTED_WHEAT": 1016
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Very fast 7s cycle + Berberis Fuel Injector support."
+    },
+    {
+      "id": "CARROT_T12",
+      "prefix": "CARROT",
+      "name": "Carrot Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 8.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires dirt or soil nearby so carrots can be planted. Minions also work when you are offline!  Time Between Actions: 8s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "CARROT_ITEM",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_CARROT",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "CARROT_ITEM": 896,
+        "WOOD_HOE": 1,
+        "ENCHANTED_CARROT": 992,
+        "ENCHANTED_GOLDEN_CARROT": 24
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Fast 8s Farming minion (3 carrots/harvest)."
+    },
+    {
+      "id": "POTATO_T12",
+      "prefix": "POTATO",
+      "name": "Potato Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 8.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires dirt or soil nearby so potatoes can be planted. Minions also work when you are offline!  Time Between Actions: 8s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "POTATO_ITEM",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_POTATO",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "POTATO_ITEM": 896,
+        "WOOD_HOE": 1,
+        "ENCHANTED_POTATO": 992,
+        "ENCHANTED_BAKED_POTATO": 24
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Fast 8s Farming minion (3 potatoes/harvest; Hot Potato Book demand)."
+    },
+    {
+      "id": "NETHER_WARTS_T12",
+      "prefix": "NETHER_WARTS",
+      "name": "Nether Wart Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 27.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires soul sand nearby so nether warts can be planted. Minions also work when you are offline!  Time Between Actions: 27s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "NETHER_STALK",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_NETHER_STALK",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "NETHER_STALK": 1072,
+        "WOOD_HOE": 1,
+        "ENCHANTED_NETHER_STALK": 1016
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Alchemy demand; eligible for Berberis Fuel Injector."
+    },
+    {
+      "id": "CACTUS_T12",
+      "prefix": "CACTUS",
+      "name": "Cactus Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires sand nearby so cacti can be planted. Minions also work when you are offline!  Time Between Actions: 12s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "CACTUS",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_CACTUS_GREEN",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "CACTUS": 896,
+        "WOOD_HOE": 1,
+        "ENCHANTED_CACTUS_GREEN": 992,
+        "ENCHANTED_CACTUS": 24
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Requires Auto-Smelter or Super Compactor (Enchanted Cactus Green); strong BZ value."
+    },
+    {
+      "id": "SUGAR_CANE_T12",
+      "prefix": "SUGAR_CANE",
+      "name": "Sugar Cane Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 9.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires an area that is suitable for sugar cane to be placed. Minions also work when you are offline!  Time Between Actions: 9s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "SUGAR_CANE",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_SUGAR",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "SUGAR_CANE": 896,
+        "WOOD_HOE": 1,
+        "ENCHANTED_SUGAR": 992,
+        "ENCHANTED_SUGAR_CANE": 24
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Fast 9s Farming minion (3 canes/harvest)."
+    },
+    {
+      "id": "COCOA_T12",
+      "prefix": "COCOA",
+      "name": "Cocoa Beans Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": true,
+      "req": "Requires jungle logs nearby so cocoa can be placed, or air nearby so jungle logs can be placed. Minions also work when you are offline!  Time Between Actions: 12s Max Storage: 960 Resources Generated: 0",
+      "drops": [
+        {
+          "rawTag": "INK_SACK:3",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_COCOA",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "INK_SACK-3": 1072,
+        "WOOD_HOE": 1,
+        "ENCHANTED_COCOA": 992,
+        "ENCHANTED_COOKIE": 8
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Steady Replenish / Cookie / Alchemy demand."
+    },
+    {
+      "id": "COW_T12",
+      "prefix": "COW",
+      "name": "Cow Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 10.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "RAW_BEEF",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_RAW_BEEF",
+          "ratio": 160,
+          "npc": 4
+        },
+        {
+          "rawTag": "LEATHER",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_LEATHER",
+          "ratio": 160.0,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "RAW_BEEF": 960,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_RAW_BEEF": 992,
+        "ENCHANTED_LEATHER": 512
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Mob + Farming hybrid: eligible for both Corrupt Soil & Berberis Fuel Injector."
+    },
+    {
+      "id": "PIG_T12",
+      "prefix": "PIG",
+      "name": "Pig Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 10.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "PORK",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_PORK",
+          "ratio": 160,
+          "npc": 5
+        }
+      ],
+      "craftMaterials": {
+        "PORK": 960,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_PORK": 992,
+        "ENCHANTED_GRILLED_PORK": 8
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Mob + Farming hybrid: high Pork BZ demand."
+    },
+    {
+      "id": "CHICKEN_T12",
+      "prefix": "CHICKEN",
+      "name": "Chicken Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "RAW_CHICKEN",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_RAW_CHICKEN",
+          "ratio": 160,
+          "npc": 4
+        },
+        {
+          "rawTag": "FEATHER",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_FEATHER",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "RAW_CHICKEN": 960,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_RAW_CHICKEN": 1016
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Mob + Farming hybrid; can equip Enchanted Egg for passive eggs."
+    },
+    {
+      "id": "RABBIT_T12",
+      "prefix": "RABBIT",
+      "name": "Rabbit Minion",
+      "tier": 12,
+      "category": "Farming",
+      "baseCooldownSec": 10.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": true,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "RABBIT",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_RABBIT",
+          "ratio": 160,
+          "npc": 4
+        },
+        {
+          "rawTag": "RABBIT_HIDE",
+          "qty": 0.35,
+          "compactedTag": "ENCHANTED_RABBIT_HIDE",
+          "ratio": 160.0,
+          "npc": 5
+        },
+        {
+          "rawTag": "RABBIT_FOOT",
+          "qty": 0.35,
+          "compactedTag": "ENCHANTED_RABBIT_FOOT",
+          "ratio": 160,
+          "npc": 5
+        }
+      ],
+      "craftMaterials": {
+        "RABBIT": 960,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_RABBIT": 992,
+        "ENCHANTED_COOKED_RABBIT": 8
+      },
+      "t12VendorCoins": 1500000,
+      "note": "Strong 2026 Farming/Mob minion (10s base + Berberis + Corrupt Soil + Rabbit Hide/Meat BZ)."
+    },
+    {
+      "id": "OBSIDIAN_T12",
+      "prefix": "OBSIDIAN",
+      "name": "Obsidian Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 21.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "OBSIDIAN",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_OBSIDIAN",
+          "ratio": 160,
+          "npc": 7
+        }
+      ],
+      "craftMaterials": {
+        "OBSIDIAN": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_OBSIDIAN": 1016
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Steady demand from Treecapitator / Slayer / Obsidian crafts."
+    },
+    {
+      "id": "QUARTZ_T12",
+      "prefix": "QUARTZ",
+      "name": "Quartz Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 10.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "QUARTZ",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_QUARTZ",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "QUARTZ": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_QUARTZ": 992,
+        "ENCHANTED_QUARTZ_BLOCK": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Strong Bazaar demand from Juju Shortbow & Term/Terminator crafts."
+    },
+    {
+      "id": "GLOWSTONE_T12",
+      "prefix": "GLOWSTONE",
+      "name": "Glowstone Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 11.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "GLOWSTONE_DUST",
+          "qty": 3.0,
+          "compactedTag": "ENCHANTED_GLOWSTONE_DUST",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "GLOWSTONE_DUST": 896,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_GLOWSTONE_DUST": 992,
+        "ENCHANTED_GLOWSTONE": 24
+      },
+      "t12VendorCoins": 2000000,
+      "note": "3 dust/harvest + Vanquished / Crimson Isle / Potion demand."
+    },
+    {
+      "id": "LAPIS_T12",
+      "prefix": "LAPIS",
+      "name": "Lapis Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 16.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "INK_SACK:4",
+          "qty": 6.0,
+          "compactedTag": "ENCHANTED_LAPIS_LAZULI",
+          "ratio": 160,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "INK_SACK-4": 768,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_LAPIS_LAZULI": 992,
+        "ENCHANTED_LAPIS_LAZULI_BLOCK": 56
+      },
+      "t12VendorCoins": 2000000,
+      "note": "6 lapis/harvest (high Diamond Spreading rate) + Grand/Titanic XP Bottle demand."
+    },
+    {
+      "id": "DIAMOND_T12",
+      "prefix": "DIAMOND",
+      "name": "Diamond Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "DIAMOND",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_DIAMOND",
+          "ratio": 160,
+          "npc": 8
+        }
+      ],
+      "craftMaterials": {
+        "DIAMOND": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_DIAMOND": 992,
+        "ENCHANTED_DIAMOND_BLOCK": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Solid NPC floor (8c/diamond) + Perfect Armor / Refined Diamond demand."
+    },
+    {
+      "id": "GOLD_T12",
+      "prefix": "GOLD",
+      "name": "Gold Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 9.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "GOLD_INGOT",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_GOLD",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "GOLD_INGOT": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_GOLD": 992,
+        "ENCHANTED_GOLD_BLOCK": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Consistent demand from Golden Dragon Bank & Griffins."
+    },
+    {
+      "id": "IRON_T12",
+      "prefix": "IRON",
+      "name": "Iron Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 7.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "IRON_INGOT",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_IRON",
+          "ratio": 160,
+          "npc": 3
+        }
+      ],
+      "craftMaterials": {
+        "IRON_INGOT": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_IRON": 992,
+        "ENCHANTED_IRON_BLOCK": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Fast 8s cycle; Warden Helmet / Hopper demand."
+    },
+    {
+      "id": "COAL_T12",
+      "prefix": "COAL",
+      "name": "Coal Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 6.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "COAL",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_COAL",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "COAL": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_COAL": 992,
+        "ENCHANTED_COAL_BLOCK": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Very fast 6s Mining minion; Lava Bucket & Fuel demand."
+    },
+    {
+      "id": "EMERALD_T12",
+      "prefix": "EMERALD",
+      "name": "Emerald Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 12.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "EMERALD",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_EMERALD",
+          "ratio": 160,
+          "npc": 6
+        }
+      ],
+      "craftMaterials": {
+        "EMERALD": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_EMERALD": 992,
+        "ENCHANTED_EMERALD_BLOCK": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Steady demand from Personal Bank / Emerald Ring."
+    },
+    {
+      "id": "REDSTONE_T12",
+      "prefix": "REDSTONE",
+      "name": "Redstone Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 16.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "REDSTONE",
+          "qty": 4.5,
+          "compactedTag": "ENCHANTED_REDSTONE",
+          "ratio": 160,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "REDSTONE": 896,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_REDSTONE": 992,
+        "ENCHANTED_REDSTONE_BLOCK": 24
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Essential for Accessory Bag slots; 4.5 items/harvest."
+    },
+    {
+      "id": "MITHRIL_T12",
+      "prefix": "MITHRIL",
+      "name": "Mithril Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 50.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "MITHRIL_ORE",
+          "qty": 2.0,
+          "compactedTag": "ENCHANTED_MITHRIL",
+          "ratio": 160,
+          "npc": 8
+        }
+      ],
+      "craftMaterials": {
+        "MITHRIL_ORE": 1072,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_MITHRIL": 992,
+        "REFINED_MITHRIL": 8
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Produces 2 Mithril per harvest; Dwarven Forge demand."
+    },
+    {
+      "id": "HARD_STONE_T12",
+      "prefix": "HARD_STONE",
+      "name": "Hard Stone Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 6.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "HARD_STONE",
+          "qty": 2.0,
+          "compactedTag": "ENCHANTED_HARD_STONE",
+          "ratio": 576,
+          "npc": 1
+        }
+      ],
+      "craftMaterials": {
+        "HARD_STONE": 768,
+        "WOOD_PICKAXE": 1,
+        "ENCHANTED_HARD_STONE": 1016,
+        "CONCENTRATED_STONE": 12
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Fast 6s Mining minion; Silex & Yog demand."
+    },
+    {
+      "id": "GRAVEL_T11",
+      "prefix": "GRAVEL",
+      "name": "Gravel Minion (Flint Shovel)",
+      "tier": 11,
+      "category": "Mining",
+      "baseCooldownSec": 13.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "FLINT",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_FLINT",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "GRAVEL": 1072,
+        "WOOD_SPADE": 1,
+        "ENCHANTED_FLINT": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "Equip Flint Shovel to convert 100% of Gravel into Flint."
+    },
+    {
+      "id": "ICE_T12",
+      "prefix": "ICE",
+      "name": "Ice Minion",
+      "tier": 12,
+      "category": "Mining",
+      "baseCooldownSec": 6.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "ICE",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_ICE",
+          "ratio": 160,
+          "npc": 0.5
+        }
+      ],
+      "craftMaterials": {
+        "ICE": 1072,
+        "WOOD_PICKAXE": 1,
+        "PACKED_ICE": 896,
+        "ENCHANTED_ICE": 960
+      },
+      "t12VendorCoins": 2000000,
+      "note": "Fast 6s Mining minion; Frozen Blaze / Auger Rod demand."
+    },
+    {
+      "id": "FISHING_T12",
+      "prefix": "FISHING",
+      "name": "Fishing Minion",
+      "tier": 12,
+      "category": "Fishing",
+      "baseCooldownSec": 15.0,
+      "actionsPerHarvest": 1,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "RAW_FISH",
+          "qty": 0.5,
+          "compactedTag": "ENCHANTED_RAW_FISH",
+          "ratio": 160,
+          "npc": 6
+        },
+        {
+          "rawTag": "RAW_FISH:1",
+          "qty": 0.25,
+          "compactedTag": "ENCHANTED_RAW_SALMON",
+          "ratio": 160,
+          "npc": 10
+        },
+        {
+          "rawTag": "RAW_FISH:3",
+          "qty": 0.12,
+          "compactedTag": "ENCHANTED_PUFFERFISH",
+          "ratio": 160,
+          "npc": 15
+        },
+        {
+          "rawTag": "RAW_FISH:2",
+          "qty": 0.04,
+          "compactedTag": "ENCHANTED_CLOWNFISH",
+          "ratio": 160,
+          "npc": 20
+        },
+        {
+          "rawTag": "SPONGE",
+          "qty": 0.03,
+          "compactedTag": "ENCHANTED_SPONGE",
+          "ratio": 160.0,
+          "npc": 50
+        },
+        {
+          "rawTag": "PRISMARINE_SHARD",
+          "qty": 0.03,
+          "compactedTag": "ENCHANTED_PRISMARINE_SHARD",
+          "ratio": 80,
+          "npc": 5
+        },
+        {
+          "rawTag": "PRISMARINE_CRYSTALS",
+          "qty": 0.03,
+          "compactedTag": "ENCHANTED_PRISMARINE_CRYSTALS",
+          "ratio": 80,
+          "npc": 5
+        }
+      ],
+      "craftMaterials": {
+        "RAW_FISH": 960,
+        "FISHING_ROD": 1,
+        "ENCHANTED_RAW_FISH": 992,
+        "ENCHANTED_COOKED_FISH": 8,
+        "GENERATOR_UPGRADE_STONE_FISHING_12": 1
+      },
+      "t12VendorCoins": 2000000,
+      "note": "1 action per catch (no spawn action)! Great Fishing XP minion."
+    },
+    {
+      "id": "SQUID_T11",
+      "prefix": "SQUID",
+      "name": "Squid Minion",
+      "tier": 11,
+      "category": "Fishing",
+      "baseCooldownSec": 18.0,
+      "actionsPerHarvest": 1,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "INK_SACK",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_INK_SACK",
+          "ratio": 80,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {},
+      "t12VendorCoins": 0,
+      "note": "1 action per catch! High Ink Sack Bazaar value (Bait Ring / Dark Bait)."
+    },
+    {
+      "id": "SPONGE_T11",
+      "prefix": "SPONGE",
+      "name": "Sponge Minion",
+      "tier": 11,
+      "category": "Fishing",
+      "baseCooldownSec": 35.0,
+      "actionsPerHarvest": 1,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "SPONGE",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_SPONGE",
+          "ratio": 160.0,
+          "npc": 50
+        }
+      ],
+      "craftMaterials": {},
+      "t12VendorCoins": 0,
+      "note": "1 action per catch! High NPC floor (50c/sponge) & Sponge Armor demand."
+    },
+    {
+      "id": "LILY_PAD_T12",
+      "prefix": "LILY_PAD",
+      "name": "Lily Pad Minion",
+      "tier": 12,
+      "category": "Fishing",
+      "baseCooldownSec": 15.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "WATER_LILY",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_WATER_LILY",
+          "ratio": 160,
+          "npc": 10
+        }
+      ],
+      "craftMaterials": {},
+      "t12VendorCoins": 2000000,
+      "note": "Produces Enchanted Lily Pads (Rod of the Sea demand)."
+    },
+    {
+      "id": "SPRUCE_T12",
+      "prefix": "SPRUCE",
+      "name": "Spruce Minion",
+      "tier": 12,
+      "category": "Foraging",
+      "baseCooldownSec": 23.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "LOG:1",
+          "qty": 4.0,
+          "compactedTag": "ENCHANTED_SPRUCE_LOG",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "LOG-1": 1072,
+        "WOOD_AXE": 1,
+        "ENCHANTED_SPRUCE_LOG": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "4 logs per tree harvest; strong Foraging/Wolf Pet demand."
+    },
+    {
+      "id": "OAK_T12",
+      "prefix": "OAK",
+      "name": "Oak Minion",
+      "tier": 12,
+      "category": "Foraging",
+      "baseCooldownSec": 23.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": false,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "LOG",
+          "qty": 4.0,
+          "compactedTag": "ENCHANTED_OAK_LOG",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "LOG": 1072,
+        "WOOD_AXE": 1,
+        "ENCHANTED_OAK_LOG": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "4 logs per tree harvest; Minion Storage & Galatea demand."
+    },
+    {
+      "id": "ENDERMAN_T11",
+      "prefix": "ENDERMAN",
+      "name": "Enderman Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 18.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "ENDER_PEARL",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_ENDER_PEARL",
+          "ratio": 20,
+          "npc": 7
+        }
+      ],
+      "craftMaterials": {
+        "ENDER_PEARL": 192,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_ENDER_PEARL": 176,
+        "ENCHANTED_EYE_OF_ENDER": 368
+      },
+      "t12VendorCoins": 0,
+      "note": "Mob minion; Ender Pearl / Aspect of the End demand."
+    },
+    {
+      "id": "SKELETON_T11",
+      "prefix": "SKELETON",
+      "name": "Skeleton Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 13.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "BONE",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_BONE",
+          "ratio": 160,
+          "npc": 2
+        }
+      ],
+      "craftMaterials": {
+        "BONE": 1072,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_BONE": 1016
+      },
+      "t12VendorCoins": 0,
+      "note": "Mob minion; Enchanted Bone demand."
+    },
+    {
+      "id": "CREEPER_T11",
+      "prefix": "CREEPER",
+      "name": "Creeper Minion",
+      "tier": 11,
+      "category": "Combat",
+      "baseCooldownSec": 14.0,
+      "actionsPerHarvest": 2,
+      "maxStorage": 960,
+      "isMobMinion": true,
+      "isFarmingMinion": false,
+      "req": null,
+      "drops": [
+        {
+          "rawTag": "SULPHUR",
+          "qty": 1.0,
+          "compactedTag": "ENCHANTED_GUNPOWDER",
+          "ratio": 160,
+          "npc": 4
+        }
+      ],
+      "craftMaterials": {
+        "SULPHUR": 1072,
+        "WOOD_SWORD": 1,
+        "ENCHANTED_GUNPOWDER": 992,
+        "ENCHANTED_FIREWORK_ROCKET": 16
+      },
+      "t12VendorCoins": 0,
+      "note": "Mob minion; Enchanted Gunpowder demand."
+    }
+  ]
+}
