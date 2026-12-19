@@ -142,9 +142,22 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+server.on('error', (err) => {
+  if (err?.code === 'EADDRINUSE') {
+    console.error(`[SkyBlockTracker] Port ${PORT} is already in use (another SkyBlock CoinDesk window may already be running).`);
+    console.error(`[SkyBlockTracker] Close the other terminal window or open http://127.0.0.1:${PORT} in your browser.`);
+    process.exit(1);
+  }
+  console.error('[SkyBlockTracker] Server error:', err);
+  process.exit(1);
+});
+
 console.log('[SkyBlockTracker] Warming up live Hypixel, Coflnet, NEU, SkyHanni & SkyHelper feeds...');
 engine.start().then(() => {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`[SkyBlockTracker] Live server listening on http://0.0.0.0:${PORT} (poll cadence: ${engine.pollIntervalMs / 1000}s)`);
   });
+}).catch((err) => {
+  console.error('[SkyBlockTracker] Startup error:', err);
+  process.exit(1);
 });
