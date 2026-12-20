@@ -17,9 +17,17 @@ import {
   buildMinionPlaybook
 } from './playbooks.js';
 import { computeCompoundFlips } from './compound.js';
-import { computeEwmaHistory, orderBookVwap, safeSmoothedSellPrice } from './stats.js';
+import { computeEwmaHistory, orderBookVwap, safeSmoothedSellPrice, buildTierPricingAudit } from './stats.js';
 import { computeMinionsLive } from './minions.js';
-import { loadDungeonBenchmarks, buildTaskEmpiricalEval } from './benchmarks.js';
+import {
+  loadDungeonBenchmarks,
+  buildTaskEmpiricalEval,
+  computeKuudraKeyCosts,
+  computeLivePetSpreads,
+  buildPetLevelingTasks,
+  buildCuratedForagingTasks,
+  classifyShardHuntingTask
+} from './benchmarks.js';
 
 const USER_AGENT = 'SkyBlockProfitTracker/2.0 (Live Multi-Source Statistical Aggregator)';
 
@@ -444,8 +452,11 @@ export class SkyBlockEngine {
 
     let smoothedCappedCount = 0;
 
+    // Tier-Monotonicity Audit (flags illogical flat/inverted enchant ladders like Kuudra T4->T5 Lv.IV vs Lv.V)
+    const tierAudit = buildTierPricingAudit(bzProducts);
+
     // =========================================================================
-    // 1. LIVE BAZAAR SPREAD FLIPS (VWAP + Empirical Bayes Multi-Day Smoothing)
+    // 1. LIVE BAZAAR SPREAD FLIPS (VWAP + Empirical Bayes + Tier-Monotonicity)
     // =========================================================================
     const bazaarFlips = [];
     for (const [tag, prod] of Object.entries(bzProducts)) {
@@ -468,6 +479,12 @@ export class SkyBlockEngine {
 
       // Apply Depth-Weighted VWAP + Multi-Day Empirical Bayes Smoothing to Sell Offer!
       const priceStats = this.getSmoothedSellStats(tag, topSellOffer, medianBuy, hourlyVolume * 24);
+      const tierAnomaly = tierAudit.auditMap.get(tag) || null;
+      if (tierAnomaly && priceStats.safeSellPrice > tierAnomaly.rationalCap) {
+        priceStats.safeSellPrice = tierAnomaly.rationalCap;
+        priceStats.wasCapped = true;
+        priceStats.tierAnomaly = tierAnomaly;
+      }
       if (priceStats.wasCapped) smoothedCappedCount += 1;
 
       const buyVwap = orderBookVwap(prod.sell_summary, 16) || topBuyOrder;
@@ -482,6 +499,7 @@ export class SkyBlockEngine {
       const isManipulated = Boolean(
         cofl?.isManipulated ||
           priceStats.isOutlier ||
+          Boolean(tierAnomaly && tierAnomaly.severity === 'INVERTED') ||
           (medianBuy > 0 && topSellOffer > medianBuy * 1.45) ||
           (roiPct > 90 && hourlyVolume < 300) ||
           buyDepth < 2 ||
@@ -499,6 +517,7 @@ export class SkyBlockEngine {
         formula: `+${formatCoins(profitPerUnit)}/u × ${Math.round(hourlyVolume).toLocaleString()}/hr × 12% order-book share = ${formatCoins(coinsPerHour)}/hr`,
         lines: [
           `Smoothed Safe Sell Offer: ${formatCoins(sellOfferPrice)} (Spot: ${formatCoins(topSellOffer)}, VWAP-16: ${formatCoins(priceStats.vwapPrice)}, Multi-Day Base: ${formatCoins(priceStats.baselinePrice)})`,
+          ...(tierAnomaly ? [`Tier-Monotonicity Cap: ${tierAnomaly.reason}`] : []),
           `Net Unit Spread: ${formatCoins(sellOfferPrice)} × (1 − ${(baseBzTax * 100).toFixed(2)}% tax) − ${formatCoins(buyOrderPrice)} Buy Order = +${formatCoins(profitPerUnit)}/u (${roiPct.toFixed(1)}% ROI)`,
           `Order-Book Turnover: min(Buy ${Math.round(buyHrVol)}/hr, Sell ${Math.round(sellHrVol)}/hr) = ${Math.round(hourlyVolume).toLocaleString()} units/hr`,
           `Realistic Share Cap: 12% of hourly turnover = ${Math.round(hourlyVolume * captureShare).toLocaleString()} units/hr → ${formatCoins(coinsPerHour)}/hr (Fill est: Buy ${formatFillSeconds(coflFlip?.estimatedBuyFillSeconds)}, Sell ${formatFillSeconds(coflFlip?.estimatedSellFillSeconds)})`
@@ -520,6 +539,7 @@ export class SkyBlockEngine {
         coinsPerHour,
         cphBreakdown,
         priceStats,
+        tierAnomaly,
         capitalRequired,
         medianBuyPrice: medianBuy,
         isManipulated,
@@ -1011,7 +1031,7 @@ export class SkyBlockEngine {
     fusionFlips.sort((a, b) => b.coinsPerHour - a.coinsPerHour);
 
     // =========================================================================
-    // 9. ENCHANTED BOOK COMBINE FLIPS (Smoothed Sell + Coins/Hr Breakdown)
+    // 9. ENCHANTED BOOK COMBINE FLIPS (Smoothed Sell + Tier-Monotonicity Guard)
     // =========================================================================
     const bookFlips = [];
     for (const b of this.raw.coflBzBooks) {
@@ -1019,8 +1039,24 @@ export class SkyBlockEngine {
       const startPrice = this.getLivePrice(b.startTag, 'buyOrder');
       const spotEnd = this.getLivePrice(b.endTag, 'sellOffer');
       const priceStats = this.getSmoothedSellStats(b.endTag, spotEnd, 0, (b.hourlyVolume || 1) * 24);
-      const endPrice = priceStats.safeSellPrice > 0 ? priceStats.safeSellPrice : spotEnd;
-      const combineCost = startPrice * 2;
+      let endPrice = priceStats.safeSellPrice > 0 ? priceStats.safeSellPrice : spotEnd;
+
+      // Guard against illogical/flat/inverted tier pricing (e.g. L4 priced ~= L5 from Kuudra T4->T5)
+      const endTierAnomaly = tierAudit.auditMap.get(b.endTag) || null;
+      const startTierAnomaly = tierAudit.auditMap.get(b.startTag) || null;
+      if (endTierAnomaly && endPrice > endTierAnomaly.rationalCap) {
+        endPrice = endTierAnomaly.rationalCap;
+        priceStats.safeSellPrice = endPrice;
+        priceStats.wasCapped = true;
+        priceStats.tierAnomaly = endTierAnomaly;
+      }
+
+      // Compute exact combine multiplier (usually 2^(endLvl - startLvl), fallback 2)
+      const mStart = b.startTag.match(/_(\d+)$/);
+      const mEnd = b.endTag.match(/_(\d+)$/);
+      const lvlDiff = mStart && mEnd ? Math.max(1, Number(mEnd[1]) - Number(mStart[1])) : 1;
+      const booksNeeded = Math.pow(2, lvlDiff);
+      const combineCost = startPrice * booksNeeded;
       const netUnitProfit = endPrice * (1 - baseBzTax) - combineCost;
       const hrVol = b.hourlyVolume || 0;
       const liveCph = netUnitProfit > 0 && hrVol > 0 ? netUnitProfit * Math.min(hrVol * 0.5, 40) : 0;
@@ -1028,8 +1064,9 @@ export class SkyBlockEngine {
       const cphBreakdown = {
         formula: `+${formatCoins(netUnitProfit)}/book × ${Math.min(hrVol * 0.5, 40).toFixed(1)} combines/hr = ${formatCoins(liveCph)}/hr`,
         lines: [
-          `Combine Cost: 2× ${formatCoins(startPrice)} = ${formatCoins(combineCost)}`,
+          `Combine Cost: ${booksNeeded}× ${formatCoins(startPrice)} = ${formatCoins(combineCost)}`,
           `Smoothed Sell: ${formatCoins(endPrice)} × (1 − ${(baseBzTax * 100).toFixed(2)}%) = +${formatCoins(netUnitProfit)}/combine`,
+          ...(endTierAnomaly ? [`Tier-Monotonicity Cap: ${endTierAnomaly.reason}`] : []),
           `Volume Capture: 50% of ${hrVol}/hr output volume (capped at 40/hr) → ${formatCoins(liveCph)}/hr`
         ]
       };
@@ -1038,9 +1075,11 @@ export class SkyBlockEngine {
         endTag: b.endTag,
         startName: this.getItemName(b.startTag),
         endName: this.getItemName(b.endTag),
+        booksNeeded,
         combineCost,
         sellPrice: endPrice,
         priceStats,
+        tierAnomaly: endTierAnomaly || startTierAnomaly,
         unitProfit: netUnitProfit,
         hourlyVolume: hrVol,
         profitPerHour: liveCph,
@@ -1100,19 +1139,61 @@ export class SkyBlockEngine {
     copperFlips.sort((a, b) => a.coinsPerCopper - b.coinsPerCopper);
 
     // =========================================================================
-    // 11. ACTIVE GAMEPLAY TASKS (Smoothed Drop Pricing + Empirical Runtime Re-Evaluation!)
+    // 11. ACTIVE GAMEPLAY TASKS (Kuudra Keys, Dungeon Shards, RNG Meter, Kismet,
+    //     Learning Curves, Sven T5, Foraging 2026, Shard Hunting PBH, Pet Leveling!)
     // =========================================================================
+    const priceResolver = (tag, mode = 'sellOffer') => {
+      if (!tag) return 0;
+      if (mode === 'buyOrder' || mode === 'instaBuy') {
+        return this.getLivePrice(tag, mode);
+      }
+      const bz = bzProducts[tag];
+      if (bz?.quick_status) {
+        const spot = bz.sell_summary?.[0]?.pricePerUnit ?? bz.quick_status.sellPrice ?? 0;
+        const st = this.getSmoothedSellStats(tag, spot, 0, 200);
+        let safeP = st.safeSellPrice > 0 ? st.safeSellPrice : spot;
+        const ta = tierAudit.auditMap.get(tag);
+        if (ta && safeP > ta.rationalCap) safeP = ta.rationalCap;
+        return safeP;
+      }
+      return this.getLivePrice(tag, 'sellOffer');
+    };
+
+    const kuudraKeys = computeKuudraKeyCosts(priceResolver);
+    const petMarket = computeLivePetSpreads(this.raw.skyHelperPrices);
+    const kismetPrice = this.getLivePrice('KISMET_FEATHER', 'instaBuy') || 1_500_000;
+
     const activeTasks = [];
     for (const t of this.raw.coflTasks) {
       if (!t.slug || !t.coinsPerHour || t.coinsPerHour <= 0) continue;
       let liveCph = t.coinsPerHour;
+      const tierAdjustments = [];
+
       const drops = (t.drops || []).slice(0, 10).map((d) => {
         const bzProd = bzProducts[d.itemTag];
         let liveUnit = d.priceEach || 0;
+        let tierAnomaly = null;
         if (bzProd) {
           const spot = bzProd.sell_summary?.[0]?.pricePerUnit ?? bzProd.quick_status?.sellPrice ?? 0;
           const st = this.getSmoothedSellStats(d.itemTag, spot, d.priceEach || 0, 500);
-          const safeP = st.safeSellPrice > 0 ? st.safeSellPrice : spot;
+          let safeP = st.safeSellPrice > 0 ? st.safeSellPrice : spot;
+
+          // Apply Tier-Monotonicity Cap on illogical lower-tier loot drops (e.g. Kuudra T4 Strong Mana IV!)
+          const ta = tierAudit.auditMap.get(d.itemTag);
+          if (ta && safeP > ta.rationalCap) {
+            const oldP = safeP;
+            safeP = ta.rationalCap;
+            tierAnomaly = ta;
+            tierAdjustments.push(
+              `${this.getItemName(d.itemTag)} capped ${formatCoins(oldP)} → ${formatCoins(safeP)} (${ta.ratioToHigherPct}% of Lv.${ta.higherLevel} @ ${formatCoins(ta.higherPrice)} despite 2× combine ratio)`
+            );
+          } else if (ta && (d.priceEach || 0) > ta.rationalCap) {
+            tierAnomaly = ta;
+            tierAdjustments.push(
+              `${this.getItemName(d.itemTag)} valued at ${formatCoins(safeP)} vs inflated Cofl spot ${formatCoins(d.priceEach)} (Lv.${ta.higherLevel} @ ${formatCoins(ta.higherPrice)})`
+            );
+          }
+
           if (safeP > 0) {
             const delta = (safeP - (d.priceEach || safeP)) * (d.ratePerHour || 0);
             liveCph += delta;
@@ -1124,14 +1205,22 @@ export class SkyBlockEngine {
           itemName: cleanName(d.itemName || this.getItemName(d.itemTag)),
           ratePerHour: d.ratePerHour || 0,
           priceEach: liveUnit,
-          contributionPerHour: (d.ratePerHour || 0) * liveUnit
+          contributionPerHour: (d.ratePerHour || 0) * liveUnit,
+          tierAnomaly
         };
       });
 
-      const task = {
+      // Normalize categories cleanly:
+      // Separate Dungeons, Kuudra, Slayers, Mining, Farming (incl. Garden), Foraging, Fishing, Shard Hunting, Pet Leveling
+      let cleanCategory = t.category || 'Gameplay';
+      if (cleanCategory === 'Garden') cleanCategory = 'Farming';
+      if (cleanCategory === 'Hunting') cleanCategory = 'Shard Hunting';
+
+      const baseTask = {
         slug: t.slug,
         name: cleanName(t.name),
-        category: t.category || 'Gameplay',
+        category: cleanCategory,
+        rawCategory: t.category || 'Gameplay',
         description: cleanName(t.description || ''),
         coinsPerHour: Math.max(0, liveCph),
         baselineCoinsPerHour: t.coinsPerHour,
@@ -1148,15 +1237,58 @@ export class SkyBlockEngine {
         steps: t.steps || [],
         drops
       };
-      const empirical = buildTaskEmpiricalEval(task, this.dungeonBenchmarks);
-      task.empirical = empirical;
-      task.cphBreakdown = empirical.cphBreakdown;
-      // Default realistic Coins/Hr = empirical 'pf' (Party Finder / Realistic with setup/downtime!)
-      task.realisticCoinsPerHour = empirical.paces.pf.coinsPerHour;
-      task.coinsPerHour = task.realisticCoinsPerHour;
-      task.playbook = buildTaskPlaybook(task);
-      activeTasks.push(task);
+
+      // Re-classify shard-specific mob farming tasks (Shellwise, Bambuleaf, Matcho, X/Y/Z) into Shard Hunting
+      if (baseTask.category === 'Mob Farming' && classifyShardHuntingTask(baseTask)) {
+        baseTask.category = 'Shard Hunting';
+      }
+
+      const empirical = buildTaskEmpiricalEval(baseTask, this.dungeonBenchmarks, {
+        priceResolver,
+        kuudraKeys,
+        petMarket,
+        mayor,
+        kismetPrice,
+        tierAdjustments
+      });
+
+      if (empirical.displayNameOverride) {
+        baseTask.name = empirical.displayNameOverride;
+      }
+
+      // Append Catacombs Attribute Shard drops to the task's drop list so users see them transparently!
+      if (empirical.shardItems?.length) {
+        const pfRate = empirical.paces?.pf?.ratePerHour || 6;
+        for (const sh of empirical.shardItems) {
+          baseTask.drops.push({
+            itemTag: sh.tag,
+            itemName: `${sh.name} (${sh.source})`,
+            ratePerHour: Number((sh.ratePerRun * pfRate).toFixed(2)),
+            priceEach: sh.unitPrice,
+            contributionPerHour: sh.evPerRun * pfRate,
+            isShardBonus: true
+          });
+        }
+      }
+
+      baseTask.empirical = empirical;
+      baseTask.cphBreakdown = empirical.cphBreakdown;
+      baseTask.realisticCoinsPerHour = empirical.paces.pf.coinsPerHour;
+      baseTask.coinsPerHour = baseTask.realisticCoinsPerHour;
+      baseTask.playbook = buildTaskPlaybook(baseTask);
+      activeTasks.push(baseTask);
     }
+
+    // Add curated live-priced 2026 Foraging (Agatha/Miria Contests) & Live Pet Leveling methods!
+    const curatedTasks = [
+      ...buildCuratedForagingTasks(priceResolver, petMarket),
+      ...buildPetLevelingTasks(petMarket, mayor)
+    ];
+    for (const ct of curatedTasks) {
+      ct.playbook = buildTaskPlaybook(ct);
+      activeTasks.push(ct);
+    }
+
     activeTasks.sort((a, b) => b.coinsPerHour - a.coinsPerHour);
 
     // =========================================================================
@@ -1548,6 +1680,7 @@ export class SkyBlockEngine {
         totalItemsCatalog: this.raw.itemsById.size,
         recipeGraphCount: compoundResult.recipeCount,
         smoothedCappedCount,
+        tierAnomaliesCount: tierAudit.anomalies.length,
         nextAhUpdateIso: this.raw.coflNextAhUpdate,
         activeTasksCount: activeTasks.length,
         minionsCount: minions.length,
@@ -1560,6 +1693,15 @@ export class SkyBlockEngine {
       bestSkymart,
       skymartItems: skymartItems.slice(0, 20),
       dungeonBenchmarks: this.dungeonBenchmarks,
+      kuudraKeys,
+      kismetPrice,
+      petMarket: {
+        pets: petMarket.pets.slice(0, 18),
+        bestBySkill: petMarket.bestBySkill,
+        gdrag: petMarket.gdrag,
+        jade: petMarket.jade
+      },
+      tierAnomalies: tierAudit.anomalies.slice(0, 35),
       minionMarket: minionBundle.liveMarket,
       minionFuels: minionBundle.fuels,
       minionSpecs: minionBundle.specs,

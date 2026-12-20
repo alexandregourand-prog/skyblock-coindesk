@@ -267,3 +267,134 @@ export function safeSmoothedSellPrice({
     deltaCapPct: Number((deltaCap * 100).toFixed(1))
   };
 }
+
+/**
+ * Tier-Monotonicity & Illogical Pricing Detector for Enchanted Books / Tiered Families.
+ *
+ * In Hypixel SkyBlock, combining 2× Level L books produces 1× Level (L+1).
+ * Therefore, in a rational market, P_fair(L) <= 0.5 × P_fair(L+1).
+ * However, loot-table tier upgrades (such as Kuudra T4 dropping Level IV books like
+ * Strong Mana IV / Mana Vampire IV / Hardened Mana IV / Ferocious Mana IV while Kuudra T5
+ * drops Level V with 10x–40x higher liquidity) frequently leave Level IV listed at nearly
+ * the same price as (or higher than!) Level V on thin order books.
+ *
+ * Returns a Map<itemTag, anomalyAudit> and a sorted summary array of all detected distortions.
+ */
+const KUUDRA_BOOK_FAMILIES = new Set([
+  'STRONG_MANA',
+  'FEROCIOUS_MANA',
+  'HARDENED_MANA',
+  'MANA_VAMPIRE',
+  'ULTIMATE_FATAL_TEMPO',
+  'ULTIMATE_INFERNO'
+]);
+
+export function buildTierPricingAudit(bzProducts) {
+  const byFamily = new Map();
+  for (const [tag, prod] of Object.entries(bzProducts || {})) {
+    if (!tag.startsWith('ENCHANTMENT_') || !prod?.quick_status) continue;
+    const m = tag.match(/^ENCHANTMENT_(.+)_(\d+)$/);
+    if (!m) continue;
+    const family = m[1];
+    const level = Number(m[2]);
+    if (!Number.isFinite(level) || level < 1 || level > 10) continue;
+    const qs = prod.quick_status;
+    const topSellOffer = prod.buy_summary?.[0]?.pricePerUnit ?? qs.buyPrice ?? 0;
+    const topBuyOrder = prod.sell_summary?.[0]?.pricePerUnit ?? qs.sellPrice ?? 0;
+    const vwapOffer = orderBookVwap(prod.buy_summary, 4) || topSellOffer;
+    const wkVol = Math.max(qs.buyMovingWeek || 0, qs.sellMovingWeek || 0);
+    if (!byFamily.has(family)) byFamily.set(family, new Map());
+    byFamily.get(family).set(level, {
+      tag,
+      family,
+      level,
+      topSellOffer,
+      topBuyOrder,
+      vwapOffer,
+      wkVol
+    });
+  }
+
+  const auditMap = new Map();
+  const anomalies = [];
+
+  for (const [family, levelsMap] of byFamily.entries()) {
+    const levels = Array.from(levelsMap.keys()).sort((a, b) => b - a); // top-down: L_max -> 1
+    if (levels.length < 2) continue;
+
+    // Walk top-down to propagate rational 0.5x combine ceilings from liquid higher tiers
+    const rationalFloorByLevel = new Map();
+    const anchorSourceByLevel = new Map();
+
+    for (const lvl of levels) {
+      const cur = levelsMap.get(lvl);
+      const curRefPrice = cur.vwapOffer > 0 ? cur.vwapOffer : cur.topBuyOrder;
+
+      // Check direct higher level L+1 (or nearest liquid higher level L+k -> divide by 2^k)
+      let bestHigher = null;
+      let bestCap = Infinity;
+      for (const hiLvl of levels) {
+        if (hiLvl <= lvl) continue;
+        const hi = levelsMap.get(hiLvl);
+        // Higher tier must have meaningful price & liquidity to anchor lower tiers
+        const hiRef = rationalFloorByLevel.get(hiLvl) || (hi.vwapOffer > 0 ? hi.vwapOffer : hi.topBuyOrder);
+        if (hiRef <= 5_000 || hi.wkVol < 40) continue;
+        const stepDiff = hiLvl - lvl;
+        const cap = hiRef / Math.pow(2, stepDiff);
+        if (cap < bestCap) {
+          bestCap = cap;
+          bestHigher = { ...hi, hiRef, stepDiff, cap };
+        }
+      }
+
+      if (bestHigher && Number.isFinite(bestCap)) {
+        const effCap = Math.min(curRefPrice > 0 ? curRefPrice : bestCap, bestCap);
+        rationalFloorByLevel.set(lvl, effCap);
+        anchorSourceByLevel.set(lvl, bestHigher);
+
+        // Detect flat or inverted pricing: listed price exceeds 1.25× the rational 2-for-1 ceiling
+        // (i.e. > 62.5% of L+1 price for adjacent tiers, or > L+1 outright)
+        const ratioToHigher = bestHigher.hiRef > 0 ? curRefPrice / bestHigher.hiRef : 0;
+        const overpayVsRational = bestCap > 0 ? curRefPrice / bestCap : 0;
+        const isInverted = bestHigher.stepDiff === 1 && curRefPrice >= bestHigher.hiRef * 0.92;
+        const isFlatOrOverpriced = curRefPrice > 15_000 && overpayVsRational >= 1.25;
+
+        if (isFlatOrOverpriced) {
+          const isKuudraLootUpgrade = KUUDRA_BOOK_FAMILIES.has(family) && lvl <= 4 && bestHigher.level === 5;
+          const severity = isInverted ? 'INVERTED' : 'FLAT';
+          const reason = isKuudraLootUpgrade
+            ? `Kuudra T${lvl}→T5 loot-upgrade distortion: Lv.${lvl} listed at ${Math.round(ratioToHigher * 100)}% of Lv.${bestHigher.level} despite requiring ${Math.pow(2, bestHigher.stepDiff)}× books (Lv.${bestHigher.level} has ${bestHigher.wkVol.toLocaleString()}/wk vol vs ${cur.wkVol.toLocaleString()}/wk). Rational cap = ${Math.round(bestCap).toLocaleString()}c.`
+            : `${severity === 'INVERTED' ? 'Tier-inverted' : 'Flat/overpriced'} book ladder: Lv.${lvl} listed at ${Math.round(ratioToHigher * 100)}% of Lv.${bestHigher.level} despite ${Math.pow(2, bestHigher.stepDiff)}× anvil combine ratio. Rational cap ≤ ${Math.round(bestCap).toLocaleString()}c.`;
+
+          const record = {
+            tag: cur.tag,
+            family,
+            level: lvl,
+            higherTag: bestHigher.tag,
+            higherLevel: bestHigher.level,
+            higherPrice: bestHigher.hiRef,
+            higherWkVol: bestHigher.wkVol,
+            spotPrice: curRefPrice,
+            instaSellPrice: cur.topBuyOrder,
+            wkVol: cur.wkVol,
+            rationalCap: bestCap,
+            ratioToHigherPct: Math.round(ratioToHigher * 100),
+            overpayFactor: Number(overpayVsRational.toFixed(2)),
+            severity,
+            isKuudraLootUpgrade,
+            isDistorted: true,
+            reason
+          };
+          auditMap.set(cur.tag, record);
+          anomalies.push(record);
+        }
+      } else if (curRefPrice > 0) {
+        rationalFloorByLevel.set(lvl, curRefPrice);
+      }
+    }
+  }
+
+  anomalies.sort((a, b) => (b.isKuudraLootUpgrade ? 1 : 0) - (a.isKuudraLootUpgrade ? 1 : 0) || b.spotPrice - a.spotPrice);
+  return { auditMap, anomalies };
+}
+

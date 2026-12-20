@@ -34,7 +34,12 @@ const state = {
     beaconV: false
   },
   paceMode: 'pf', // 'perm' | 'pf' | 'chill'
-  customSuccessRate: null, // null = empirical floor/mode default, or number 0.40..1.00
+  experienceLevel: 'experienced', // 'new' | 'intermediate' | 'experienced' | 'veteran'
+  customSuccessRate: null, // null = empirical learning-curve auto, or number 0.40..1.00
+  includeRngMeter: true,
+  includeKismet: true,
+  includeForagingPets: false,
+  shardToolFilter: 'all', // 'all' | 'no_pbh' | 'pbh'
   compoundBuyMode: 'order',
   compoundMinDepth: 2,
   compoundAlphaOnly: false,
@@ -231,6 +236,19 @@ function evalMinionClient(spec, market, fuels, cfg, slots) {
   const netDay = grossDay - fuelUpkeep;
   const netHr = netDay / 24;
 
+  // Explicit Offline NPC & 90% Hopper AFK benchmarks (always calculated alongside active sellMode!)
+  let rawNpcPrimaryDay = 0;
+  for (const d of spec.liveDrops || []) {
+    rawNpcPrimaryDay += harvestsPerDay * d.qty * (d.npcPerRaw || 1);
+  }
+  const rawNpcDiaDay = useDia ? diaUnits * market.diamondNpc : 0;
+  const rawNpcCorruptDay = useCorrupt ? harvestsPerDay * (market.sulphurNpc + market.corruptFragNpc) : 0;
+  const rawNpcBerbDay = useBerb ? 288 * market.berberisNpc : 0;
+  const offlineNpcGross = rawNpcPrimaryDay + rawNpcDiaDay + rawNpcCorruptDay + rawNpcBerbDay;
+  const offlineNpcDay = offlineNpcGross - fuelUpkeep;
+  const offlineHopperDay = offlineNpcGross * 0.9 - fuelUpkeep;
+  const npcGuaranteedPct = netDay > 0 ? Math.min(100, Math.round((Math.max(0, offlineHopperDay) / netDay) * 100)) : 0;
+
   let upgCost = sellMode === 'hopper' || useCorrupt ? market.upgrades.ENCHANTED_HOPPER : market.upgrades.SUPER_COMPACTOR_3000;
   if (!fuel.consumable && fuel.bzTag) upgCost += market.fuelCosts?.[cfg.fuel] || 0;
   if (useDia) upgCost += market.upgrades.DIAMOND_SPREADING;
@@ -250,12 +268,12 @@ function evalMinionClient(spec, market, fuels, cfg, slots) {
     ...(useCorrupt ? [`Corrupt Soil (Post-Jan 2025 Nerf) = ${Math.round(harvestsPerDay).toLocaleString()} Sulphur (+${fmtCoins(corruptSul)}) + Corrupted Frags @ ${sellMode === 'npc' ? '1.0c' : '0.9c'} (+${fmtCoins(corruptFrag)}) = +${fmtCoins(corruptDay)}/day`] : []),
     ...(useBerb ? [`Berberis Fuel Injector = 288 Lush Berberis/day (1 per 5m fixed) → +${fmtCoins(berbDay)}/day`] : []),
     ...(fuelUpkeep > 0 ? [`Consumable Fuel Cost = −${fmtCoins(fuelUpkeep)}/day (${fuel.name})`] : []),
-    `1 Minion Net = ${fmtCoins(grossDay)} − ${fmtCoins(fuelUpkeep)} = ${fmtCoins(netDay)}/day (${fmtCoins(netHr)}/hr)`,
-    `Total (${slots} Slots) = ${fmtCoins(netDay)} × ${slots} = ${fmtCoins(netDay * slots)}/day (${fmtCoins(netHr * slots)}/hr)`
+    `Offline NPC Benchmarks (1 Minion): 100% NPC Sell = ${fmtCoins(offlineNpcDay)}/d · 90% Hopper AFK = ${fmtCoins(offlineHopperDay)}/d (${npcGuaranteedPct}% guaranteed offline)`,
+    `Total (${slots} Slots) = ${fmtCoins(netDay * slots)}/day (${sellMode === 'hopper' ? '90% Hopper' : sellMode === 'npc' ? '100% NPC' : 'Best BZ/NPC'}) · ${fmtCoins(offlineNpcDay * slots)}/d (100% NPC) · ${fmtCoins(offlineHopperDay * slots)}/d (90% Hopper AFK)`
   ];
 
   const cphBreakdown = {
-    formula: `${fmtCoins(netDay)}/day × ${slots} slots = ${fmtCoins(netDay * slots)}/day (${fmtCoins(netHr * slots)}/hr)`,
+    formula: `${fmtCoins(netDay)}/day × ${slots} slots = ${fmtCoins(netDay * slots)}/day (Offline 90% Hopper: ${fmtCoins(offlineHopperDay * slots)}/d · 100% NPC: ${fmtCoins(offlineNpcDay * slots)}/d)`,
     lines: formulaLines
   };
 
@@ -278,6 +296,9 @@ function evalMinionClient(spec, market, fuels, cfg, slots) {
     fuelUpkeep,
     coinsPerDay: netDay,
     coinsPerHour: netHr,
+    offlineNpcDay,
+    offlineHopperDay,
+    npcGuaranteedPct,
     setupCost,
     minionCraftCost: spec.minionCraftCost,
     upgCost,
@@ -512,19 +533,23 @@ function renderSubTabs() {
       ['copper', `Garden Copper (${s?.copperFlips?.length || 0})`]
     ];
   } else if (tab === 'gameplay') {
+    const tasks = s?.activeTasks || [];
+    const cnt = (catName) =>
+      catName === 'Other'
+        ? tasks.filter((t) => !['Dungeon', 'Kuudra', 'Slayer', 'Mining', 'Farming', 'Foraging', 'Fishing', 'Shard Hunting', 'Pet Leveling'].includes(t.category)).length
+        : tasks.filter((t) => t.category === catName).length;
     pills = [
-      ['ALL', `All (${s?.activeTasks?.length || 0})`],
-      ['Dungeon', 'Dungeons'],
-      ['Slayer', 'Slayer'],
-      ['Kuudra', 'Kuudra'],
-      ['Mining', 'Mining'],
-      ['Farming', 'Farming'],
-      ['Hunting', 'Hunting'],
-      ['Fishing', 'Fishing'],
-      ['Mob Farming', 'Mob Farming'],
-      ['Foraging', 'Foraging'],
-      ['Garden', 'Garden'],
-      ['Daily', 'Dailies']
+      ['ALL', `All (${tasks.length})`],
+      ['Dungeon', `Dungeons (${cnt('Dungeon')})`],
+      ['Kuudra', `Kuudra (${cnt('Kuudra')})`],
+      ['Slayer', `Slayers (${cnt('Slayer')})`],
+      ['Mining', `Mining (${cnt('Mining')})`],
+      ['Farming', `Farming (${cnt('Farming')})`],
+      ['Foraging', `Foraging (${cnt('Foraging')})`],
+      ['Fishing', `Fishing (${cnt('Fishing')})`],
+      ['Shard Hunting', `Shard Hunting (${cnt('Shard Hunting')})`],
+      ['Pet Leveling', `Pet Leveling (${cnt('Pet Leveling')})`],
+      ['Other', `Other (${cnt('Other')})`]
     ];
   } else if (tab === 'minions') {
     pills = [
@@ -562,9 +587,10 @@ function renderSubTabs() {
   if (tab === 'gameplay') {
     const db = s?.dungeonBenchmarks;
     const csr = state.customSuccessRate;
+    const curCat = state.subTab.gameplay;
     ctx.classList.remove('hidden');
     ctx.innerHTML = `
-      <div class="context-controls">
+      <div class="context-controls" style="width:100%; flex-wrap:wrap;">
         <label class="inline-control">
           <span>Party / Pace</span>
           <select id="pace-select" class="select-sm">
@@ -574,32 +600,69 @@ function renderSubTabs() {
           </select>
         </label>
         <label class="inline-control">
-          <span>S+ / Clear Rate</span>
-          <select id="splus-select" class="select-sm">
-            <option value="auto" ${csr == null ? 'selected' : ''}>Empirical by Floor (Auto)</option>
-            <option value="1.0" ${csr === 1.0 ? 'selected' : ''}>100% S+ (Zero Fails)</option>
-            <option value="0.95" ${csr === 0.95 ? 'selected' : ''}>95% S+ (Sweat Perm)</option>
-            <option value="0.85" ${csr === 0.85 ? 'selected' : ''}>85% S+ (Good PF)</option>
-            <option value="0.75" ${csr === 0.75 ? 'selected' : ''}>75% S+ (Avg F7/M7 PF)</option>
-            <option value="0.60" ${csr === 0.60 ? 'selected' : ''}>60% S+ (Scuffed PF)</option>
-            <option value="0.50" ${csr === 0.50 ? 'selected' : ''}>50% S+ (Heavy Throws)</option>
+          <span>Experience</span>
+          <select id="exp-select" class="select-sm" title="Exponential Learning Curve for Kuudra, Dungeons & Sven T5 fail rates and clear speeds">
+            <option value="new" ${state.experienceLevel === 'new' ? 'selected' : ''}>New / Learning (&lt;100 runs)</option>
+            <option value="intermediate" ${state.experienceLevel === 'intermediate' ? 'selected' : ''}>Developing (100–500 runs)</option>
+            <option value="experienced" ${state.experienceLevel === 'experienced' ? 'selected' : ''}>Experienced (500–2k runs)</option>
+            <option value="veteran" ${state.experienceLevel === 'veteran' ? 'selected' : ''}>Veteran (2k+ runs)</option>
           </select>
         </label>
-        <span class="val-muted">Models S+ Bedrock loss, wasted throw/wipe time &amp; extra PF requeue.</span>
+        <label class="inline-control">
+          <span>S+ / Clear</span>
+          <select id="splus-select" class="select-sm">
+            <option value="auto" ${csr == null ? 'selected' : ''}>Learning Curve Auto</option>
+            <option value="1.0" ${csr === 1.0 ? 'selected' : ''}>100% (Zero Fails)</option>
+            <option value="0.95" ${csr === 0.95 ? 'selected' : ''}>95% (Sweat Perm)</option>
+            <option value="0.85" ${csr === 0.85 ? 'selected' : ''}>85% (Good PF)</option>
+            <option value="0.75" ${csr === 0.75 ? 'selected' : ''}>75% (Avg F7/M7 PF)</option>
+            <option value="0.60" ${csr === 0.60 ? 'selected' : ''}>60% (Scuffed PF)</option>
+            <option value="0.45" ${csr === 0.45 ? 'selected' : ''}>45% (Heavy Learning)</option>
+          </select>
+        </label>
+        <label class="checkbox-control" title="Include Wiki RNG Meter 3× weight boost (optimal floor/slayer target)">
+          <input type="checkbox" id="chk-rng-meter" ${state.includeRngMeter ? 'checked' : ''} />
+          <span>Wiki RNG Meter</span>
+        </label>
+        <label class="checkbox-control" title="Include Kismet Feather reroll EV on profitable (+EV) Dungeon floors">
+          <input type="checkbox" id="chk-kismet" ${state.includeKismet ? 'checked' : ''} />
+          <span>Kismet (+EV)</span>
+        </label>
+        ${
+          curCat === 'Foraging' || curCat === 'ALL'
+            ? `<label class="checkbox-control" title="Add stacked Foraging Pet Leveling profit (EXP Share) onto Foraging methods">
+                 <input type="checkbox" id="chk-forg-pets" ${state.includeForagingPets ? 'checked' : ''} />
+                 <span>+ Foraging Pet Lvl</span>
+               </label>`
+            : ''
+        }
+        ${
+          curCat === 'Shard Hunting'
+            ? `<label class="inline-control">
+                 <span>Tool Filter</span>
+                 <select id="pbh-filter" class="select-sm">
+                   <option value="all" ${state.shardToolFilter === 'all' ? 'selected' : ''}>All Hunting Tools</option>
+                   <option value="no_pbh" ${state.shardToolFilter === 'no_pbh' ? 'selected' : ''}>No Pocket Black Hole (Fast)</option>
+                   <option value="pbh" ${state.shardToolFilter === 'pbh' ? 'selected' : ''}>Requires Pocket Black Hole</option>
+                 </select>
+               </label>`
+            : ''
+        }
       </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        ${db?.paulEzPzActive ? '<span class="badge badge-green">Paul EZPZ +10 Score Active (Fail Rates Halved!)</span>' : ''}
-        <span class="badge badge-gold">${db?.profilesFetched || 0} Endgame Profiles (&gt;20 Comps · IQR)</span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+        ${db?.paulEzPzActive ? '<span class="badge badge-green">Paul EZPZ +10 Score (Fail Rates Halved!)</span>' : ''}
+        <span class="badge badge-gold">Kismet: ${fmtCoins(s?.kismetPrice || 1500000)}</span>
+        <span class="badge badge-muted">Kuudra T5 Key: ${fmtCoins(s?.kuudraKeys?.['kuudra-t5']?.totalKeyCost || 3170000)}</span>
+        <span class="badge badge-blue">${db?.profilesFetched || 0} Endgame Profiles (&gt;20 Comps)</span>
       </div>
     `;
-    $('pace-select').addEventListener('change', (e) => {
-      state.paceMode = e.target.value;
-      renderView();
-    });
-    $('splus-select').addEventListener('change', (e) => {
-      state.customSuccessRate = e.target.value === 'auto' ? null : Number(e.target.value);
-      renderView();
-    });
+    $('pace-select').addEventListener('change', (e) => { state.paceMode = e.target.value; renderView(); });
+    $('exp-select').addEventListener('change', (e) => { state.experienceLevel = e.target.value; renderView(); });
+    $('splus-select').addEventListener('change', (e) => { state.customSuccessRate = e.target.value === 'auto' ? null : Number(e.target.value); renderView(); });
+    $('chk-rng-meter').addEventListener('change', (e) => { state.includeRngMeter = e.target.checked; renderView(); });
+    $('chk-kismet').addEventListener('change', (e) => { state.includeKismet = e.target.checked; renderView(); });
+    if ($('chk-forg-pets')) $('chk-forg-pets').addEventListener('change', (e) => { state.includeForagingPets = e.target.checked; renderView(); });
+    if ($('pbh-filter')) $('pbh-filter').addEventListener('change', (e) => { state.shardToolFilter = e.target.value; renderView(); });
   } else if (tab === 'compound') {
     const isForgeMode = state.subTab.compound === 'forge';
     const molten = s?.mayor?.hasMoltenForge;
@@ -722,9 +785,9 @@ function renderSubTabs() {
         <label class="inline-control">
           <span>Sell Mode</span>
           <select id="minion-sell" class="select-sm">
-            <option value="best" ${mc.sellMode === 'best' ? 'selected' : ''}>Best BZ / NPC (Collect)</option>
-            <option value="hopper" ${mc.sellMode === 'hopper' ? 'selected' : ''}>90% Enchanted Hopper (AFK)</option>
-            <option value="npc" ${mc.sellMode === 'npc' ? 'selected' : ''}>100% NPC Floor</option>
+            <option value="best" ${mc.sellMode === 'best' ? 'selected' : ''}>Best BZ / NPC (Active Collect)</option>
+            <option value="npc" ${mc.sellMode === 'npc' ? 'selected' : ''}>100% NPC Sell (Offline Safe Floor)</option>
+            <option value="hopper" ${mc.sellMode === 'hopper' ? 'selected' : ''}>90% Enchanted Hopper (100% Offline AFK)</option>
           </select>
         </label>
         <div class="minion-checks">
@@ -947,6 +1010,7 @@ function renderBazaar(s, el) {
                     ? '<span class="badge badge-red">Outlier / Manip</span>'
                     : smoothingBadgesHtml(f.priceStats)
                 }
+                ${f.tierAnomaly ? ' <span class="badge badge-amber" style="font-size:10px;">Tier-Capped</span>' : ''}
               </td>
               <td><button class="btn-exec" type="button">Math →</button></td>
             </tr>
@@ -971,7 +1035,7 @@ function renderBazaar(s, el) {
           { label: 'Smoothed Sell Target', val: fmtCoins(f.sellOfferPrice) },
           { label: 'Net / Unit', val: `+${fmtCoins(f.adjProfit)} (${f.adjRoi.toFixed(1)}%)`, cls: 'val-green' }
         ],
-        { priceStats: f.priceStats, cphBreakdown: f.cphBreakdown }
+        { priceStats: f.priceStats, cphBreakdown: f.cphBreakdown, tierAnomaly: f.tierAnomaly }
       );
     });
   });
@@ -1585,13 +1649,41 @@ function renderSpecialty(s, el) {
     });
   } else if (mode === 'books') {
     const rows = s.bookFlips.filter((b) => matchesSearch(b.startName, b.endName));
+    const anomalies = (s.tierAnomalies || []).filter((a) => matchesSearch(a.tag, a.family, a.reason)).slice(0, 10);
+    const anomalyStrip = anomalies.length
+      ? `
+      <div class="bench-strip" style="margin-bottom:12px;">
+        <div class="bench-head">
+          <span class="bench-title">Illogical / Flat Enchant Tier Pricing Guard (Kuudra T4→T5 &amp; Book Ladders)</span>
+          <span class="bench-sub">${s.tierAnomalies.length} distorted tiers detected &amp; capped at ≤ ½× higher tier (2-for-1 combine parity)</span>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(265px, 1fr)); gap:8px; margin-top:6px;">
+          ${anomalies
+            .map(
+              (a) => `
+            <div class="bench-card" style="padding:8px 10px;">
+              <div class="bench-floor">
+                <span style="font-size:12px;">${esc(a.family.replace(/_/g, ' '))} Lv.${a.level} vs Lv.${a.higherLevel}</span>
+                <span class="badge ${a.severity === 'INVERTED' ? 'badge-red' : 'badge-amber'}" style="font-size:10px;">${a.severity} (${a.ratioToHigherPct}%)</span>
+              </div>
+              <div class="bench-metric" style="font-size:11.5px;">Spot Lv.${a.level}: <strong class="val-red">${fmtCoins(a.spotPrice)}</strong> vs Lv.${a.higherLevel}: <strong class="val-green">${fmtCoins(a.higherPrice)}</strong></div>
+              <div style="font-size:10.5px; color:var(--text-muted);">Rational Cap: <strong class="val-gold">${fmtCoins(a.rationalCap)}</strong> · Vol: ${a.wkVol.toLocaleString()}/wk vs ${a.higherWkVol.toLocaleString()}/wk${a.isKuudraLootUpgrade ? ' · <span class="val-gold">Kuudra T4→T5</span>' : ''}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+      : '';
     el.innerHTML = `
+      ${anomalyStrip}
       <div class="table-scroll">
         <table class="data-table">
           <thead>
             <tr>
               <th>Book Combine</th>
-              <th class="num">2× Input</th>
+              <th class="num">Input Cost</th>
               <th class="num">Smoothed Sell</th>
               <th class="num">Profit</th>
               <th class="num">Vol/Hr</th>
@@ -1604,7 +1696,10 @@ function renderSpecialty(s, el) {
               .map(
                 (b, i) => `
               <tr data-idx="${i}">
-                <td><strong>2× ${esc(b.startName)} → ${esc(b.endName)}</strong></td>
+                <td>
+                  <strong>${b.booksNeeded || 2}× ${esc(b.startName)} → ${esc(b.endName)}</strong>
+                  ${b.tierAnomaly ? ' <span class="badge badge-amber" style="font-size:10px;">Tier-Capped</span>' : ''}
+                </td>
                 <td class="num">${fmtCoins(b.combineCost)}</td>
                 <td class="num">${fmtCoins(b.sellPrice)}</td>
                 <td class="num val-green">+${fmtCoins(b.unitProfit)}</td>
@@ -1624,15 +1719,15 @@ function renderSpecialty(s, el) {
         const b = rows[Number(tr.dataset.idx)];
         openPlaybook(
           `${b.startName} → ${b.endName}`,
-          'Enchanted Book Combine',
+          'Enchanted Book Combine (Tier-Monotonicity Verified)',
           b.endTag,
           b.playbook,
           [
-            { label: '2× Input Cost', val: fmtCoins(b.combineCost) },
+            { label: `${b.booksNeeded || 2}× Input Cost`, val: fmtCoins(b.combineCost) },
             { label: 'Profit / Combine', val: `+${fmtCoins(b.unitProfit)}`, cls: 'val-green' },
             { label: 'Coins / Hr', val: `${fmtCoins(b.profitPerHour)}/hr`, cls: 'val-gold' }
           ],
-          { priceStats: b.priceStats, cphBreakdown: b.cphBreakdown }
+          { priceStats: b.priceStats, cphBreakdown: b.cphBreakdown, tierAnomaly: b.tierAnomaly }
         );
       });
     });
@@ -1689,35 +1784,75 @@ function renderSpecialty(s, el) {
   }
 }
 
+const EXP_RUNS_CLIENT = { new: 30, intermediate: 250, experienced: 1000, veteran: 3500 };
+
+function applyLearningCurveClient(baseRate, learn, expKey) {
+  if (!learn || expKey === 'experienced') return { p: baseRate, timeMult: 1 };
+  const n = EXP_RUNS_CLIENT[expKey] || 1000;
+  const tau = learn.tau || 220;
+  const pMin = learn.pMin ?? 0.45;
+  const alphaSlow = learn.alphaSlow ?? 0.30;
+  const tauTime = learn.tauTime || 200;
+  const refF = Math.exp(-1000 / tau);
+  const pMax = Math.min(0.99, Math.max(baseRate, (baseRate - pMin * refF) / Math.max(0.05, 1 - refF)));
+  const p = Math.max(0.15, Math.min(0.99, pMax - (pMax - pMin) * Math.exp(-n / tau)));
+  const refT = 1 + alphaSlow * Math.exp(-1000 / tauTime);
+  const rawT = 1 + alphaSlow * Math.exp(-n / tauTime);
+  return { p, timeMult: rawT / refT };
+}
+
 function recalcWithSuccessOverride(t, pObj, overrideP) {
   if (!pObj) return { cph: t.coinsPerHour, rate: 0, sPct: 100, dragPct: 0, cycleLabel: '—' };
   const emp = t.empirical;
-  if (overrideP == null || !emp?.supportsSuccessOverride) {
+  const useMeter = state.includeRngMeter;
+  const useKismet = state.includeKismet;
+  const addForagingPets = state.includeForagingPets && t.category === 'Foraging' && emp?.foragingPetBonusHr > 0;
+
+  if (!emp?.supportsSuccessOverride) {
+    let cph = pObj.coinsPerHour;
+    if (addForagingPets) cph += emp.foragingPetBonusHr;
     return {
-      cph: pObj.coinsPerHour,
+      cph,
       rate: pObj.ratePerHour,
       sPct: pObj.successRatePct ?? 100,
       dragPct: pObj.failDragPct ?? 0,
       cycleLabel: pObj.cycleLabel
     };
   }
-  const p = Math.max(0.1, Math.min(1, overrideP));
-  const tOk = pObj.cycleSec || 180;
-  const tFail = pObj.failCycleSec || tOk;
+
+  // Adjust EV per unit based on RNG Meter & Kismet toggles
+  let ev = emp.evPerUnit || 0;
+  if (!useMeter && emp.rngMeterMarginalEv > 0) ev = Math.max(0, ev - emp.rngMeterMarginalEv);
+  if (!useKismet && emp.kismetBonusEv > 0) ev = Math.max(0, ev - emp.kismetBonusEv);
+
+  // Determine success probability & cycle-time multiplier from override OR exponential learning curve
+  let p = pObj.successRate ?? 1;
+  let timeMult = 1;
+  if (overrideP != null) {
+    p = Math.max(0.1, Math.min(1, overrideP));
+  } else if (emp.supportsLearningCurve && emp.learn) {
+    const lc = applyLearningCurveClient(p, emp.learn, state.experienceLevel);
+    p = lc.p;
+    timeMult = lc.timeMult;
+  }
+
+  const tOk = (pObj.cycleSec || 180) * timeMult;
+  const tFail = (pObj.failCycleSec || tOk) * timeMult;
   const salv = emp.salvageRatio || 0;
   const expT = p * tOk + (1 - p) * tFail;
   const effSPlus = (3600 * p) / expT;
   const rewardEq = (3600 * (p + (1 - p) * salv)) / expT;
-  const naive = 3600 / tOk;
+  const naive = 3600 / (pObj.cycleSec || 180);
   const dragPct = Math.max(0, (1 - rewardEq / naive) * 100);
   const feeDrain = emp.questFee > 0 ? emp.questFee * ((1 - p) / p) : 0;
-  const cph = emp.questFee > 0 ? Math.max(0, (emp.evPerUnit - feeDrain) * effSPlus) : Math.max(0, emp.evPerUnit * rewardEq);
+  const cph = emp.questFee > 0 ? Math.max(0, (ev - feeDrain) * effSPlus) : Math.max(0, ev * rewardEq);
   return {
     cph,
+    evPerUnit: ev,
     rate: Number(effSPlus.toFixed(2)),
     sPct: Math.round(p * 100),
     dragPct: Number(dragPct.toFixed(1)),
-    cycleLabel: pObj.cycleLabel
+    cycleLabel: fmtSec(tOk)
   };
 }
 
@@ -1725,18 +1860,22 @@ function renderGameplay(s, el) {
   const cat = state.subTab.gameplay;
   const pace = state.paceMode;
   const paceLabel = pace === 'perm' ? 'Perm / Endgame' : pace === 'chill' ? 'Chill / Budget' : 'Realistic / PF';
+  const expLabels = { new: 'New (<100)', intermediate: 'Dev (100–500)', experienced: 'Exp (500–2k)', veteran: 'Vet (2k+)' };
+  const expLabel = expLabels[state.experienceLevel] || 'Exp (500–2k)';
   const ovP = state.customSuccessRate;
 
-  // Endgame Dungeon Profile Benchmark Strip (visible on ALL or Dungeon)
-  let benchHtml = '';
+  // Category-Specific Intelligence Strips
+  let stripHtml = '';
   const db = s.dungeonBenchmarks;
+
   if (db?.floors && (cat === 'ALL' || cat === 'Dungeon')) {
     const order = ['F5', 'F6', 'F7', 'M3', 'M4', 'M5', 'M6', 'M7'];
-    benchHtml = `
+    const bySlug = new Map((s.activeTasks || []).map((t) => [t.slug.toUpperCase(), t]));
+    stripHtml = `
       <div class="bench-strip">
         <div class="bench-head">
-          <span class="bench-title">Endgame Dungeon Floor Benchmarks (&gt;${db.minCompletionsFilter || 20} Comps · IQR Cleaned · S+ Failure Adjusted)</span>
-          <span class="bench-sub">${db.profilesFetched || 0} live profiles (med Cata ${db.medianSampledCataLevel || '—'}) · Mode: <strong class="val-gold">${paceLabel}</strong> · S+ Rate: <strong class="val-gold">${ovP != null ? `${Math.round(ovP * 100)}% (Custom)` : 'Empirical/Floor'}</strong></span>
+          <span class="bench-title">Catacombs Benchmarks (&gt;${db.minCompletionsFilter || 20} Comps · Learning Curve + Shards + Wiki RNG Meter + Kismet)</span>
+          <span class="bench-sub">Exp: <strong class="val-gold">${expLabel}</strong> · Pace: <strong class="val-gold">${paceLabel}</strong> · Kismet: <strong class="val-gold">${fmtCoins(s.kismetPrice || 1500000)}</strong></span>
         </div>
         <div class="bench-grid">
           ${order
@@ -1744,25 +1883,28 @@ function renderGameplay(s, el) {
               const b = db.floors[fl];
               if (!b) return '';
               const p = b.paces[pace] || b.paces.pf;
-              let effRate = p.runsPerHour;
-              let sPct = p.sPlusRatePct;
-              let dragPct = p.failDragPct;
-              if (ovP != null) {
-                const expT = ovP * p.totalCycleSec + (1 - ovP) * p.failCycleSec;
-                effRate = Number(((3600 * ovP) / expT).toFixed(2));
-                const req = (3600 * (ovP + (1 - ovP) * (b.salvageRatio || 0))) / expT;
-                sPct = Math.round(ovP * 100);
-                dragPct = Number(Math.max(0, (1 - req / p.naiveRunsPerHour) * 100).toFixed(1));
-              }
+              const lc = ovP != null ? { p: ovP, timeMult: 1 } : applyLearningCurveClient(p.sPlusRate, b.learn, state.experienceLevel);
+              const tOk = p.totalCycleSec * lc.timeMult;
+              const tFail = p.failCycleSec * lc.timeMult;
+              const expT = lc.p * tOk + (1 - lc.p) * tFail;
+              const effRate = Number(((3600 * lc.p) / expT).toFixed(2));
+              const req = (3600 * (lc.p + (1 - lc.p) * (b.salvageRatio || 0))) / expT;
+              const sPct = Math.round(lc.p * 100);
+              const dragPct = Number(Math.max(0, (1 - req / p.naiveRunsPerHour) * 100).toFixed(1));
+              const dTask = bySlug.get(fl);
+              const kism = dTask?.empirical?.kismet;
+              const rng = dTask?.empirical?.rngMeter?.best;
               return `
                 <div class="bench-card">
                   <div class="bench-floor">
                     <span>${fl}</span>
-                    <span class="badge ${sPct >= 90 ? 'badge-green' : sPct >= 75 ? 'badge-amber' : 'badge-red'}" style="font-size:10px;">${sPct}% S+ · n=${b.profilesOver20}</span>
+                    <span class="badge ${sPct >= 88 ? 'badge-green' : sPct >= 70 ? 'badge-amber' : 'badge-red'}" style="font-size:10px;">${sPct}% S+ · n=${b.profilesOver20}</span>
                   </div>
-                  <div class="bench-metric">Med PB: <strong style="color:var(--text-primary);">${fmtSec(b.pbMedianSec)}</strong> <span class="val-muted">(${fmtSec(b.pbQ1Sec)}–${fmtSec(b.pbQ3Sec)})</span></div>
-                  <div class="bench-metric">Eff. S+: <strong class="val-gold">${effRate}/hr</strong> <span class="val-muted">(${p.cycleLabel})</span></div>
-                  <div style="font-size:10.5px; color:var(--text-muted);">${dragPct > 0 ? `<span style="color:var(--amber);">−${dragPct}% fail drag</span> · ` : ''}Med ${b.medianCompletions} runs · Cata ${b.medianCataLevel}</div>
+                  <div class="bench-metric">Eff. S+: <strong class="val-gold">${effRate}/hr</strong> <span class="val-muted">(${fmtSec(tOk)} · −${dragPct}%)</span></div>
+                  <div style="font-size:10.5px; color:var(--text-secondary);">
+                    ${kism ? (kism.isProfitable ? `<span class="val-green">Kismet +${fmtCoins(kism.netEvPerRun)}</span>` : `<span class="val-muted">Skip Kismet</span>`) : ''}
+                    ${rng ? ` · Meter: <strong>${esc(rng.name.split(' ')[0])}</strong>` : ''}
+                  </div>
                 </div>
               `;
             })
@@ -1770,8 +1912,83 @@ function renderGameplay(s, el) {
         </div>
       </div>
     `;
+  } else if (cat === 'Kuudra' && s.kuudraKeys) {
+    const kList = ['kuudra-t1', 'kuudra-t2', 'kuudra-t3', 'kuudra-t4', 'kuudra-t5'].map((k) => s.kuudraKeys[k]).filter(Boolean);
+    stripHtml = `
+      <div class="bench-strip">
+        <div class="bench-head">
+          <span class="bench-title">Live Kuudra Key Costs (Deducted Per Clear) &amp; Learning Curve (${expLabel})</span>
+          <span class="bench-sub">Cheaper Emissary Faction: <strong class="val-gold">${esc(kList[0]?.cheaperFaction || 'Mage')}</strong> · Tier-4→5 Lv.IV Book Distortion Guard Active</span>
+        </div>
+        <div class="bench-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));">
+          ${kList
+            .map(
+              (k) => `
+            <div class="bench-card">
+              <div class="bench-floor"><span>T${k.tier} ${esc(k.name.replace(' Kuudra Key', ''))}</span><span class="badge badge-gold">−${fmtCoins(k.totalKeyCost)}</span></div>
+              <div class="bench-metric" style="font-size:11px;">${fmtCoins(k.coinFee)} + ${k.matQty}× mat + 2★</div>
+              <div style="font-size:10.5px; color:var(--text-muted);">+${k.guaranteedKraken}× Kraken Shard (${fmtCoins(k.krakenEvPerRun)})</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  } else if (cat === 'Shard Hunting') {
+    const shTasks = (s.activeTasks || []).filter((t) => t.category === 'Shard Hunting');
+    const pbhCount = shTasks.filter((t) => t.empirical?.shardHunting?.requiresPocketBlackHole).length;
+    const fastCount = shTasks.length - pbhCount;
+    stripHtml = `
+      <div class="bench-strip">
+        <div class="bench-head">
+          <span class="bench-title">Shard Hunting — Pocket Black Hole Slowdown Audit</span>
+          <span class="bench-sub"><strong class="val-green">${fastCount} No-PBH Methods</strong> (Lasso / Net / Safari / Honey) vs <strong class="val-amber">${pbhCount} Pocket Black Hole Methods</strong> (−22% to −40% capture drag)</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+          Combat shards requiring <strong>Huntaxe + Pocket Black Hole</strong> cannot be AoE one-tapped — absorbing each mob slows kills/hr unless you max <strong>Python X (+50% Black Hole speed)</strong>, <strong>King Cobra X (+10% BH HF)</strong>, and Medium/Large Black Hole.
+        </div>
+      </div>
+    `;
+  } else if (cat === 'Foraging') {
+    const bp = s.petMarket?.bestBySkill?.Foraging;
+    stripHtml = `
+      <div class="bench-strip">
+        <div class="bench-head">
+          <span class="bench-title">2026 Foraging Meta (Galatea Fig/Mangrove + Torrhus Canyon Helix + Contests)</span>
+          <span class="bench-sub">Logs/Gifts/Coupons scale with HOTF 7–8 Sweep (max 1400) &amp; Fortune (max 2076)</span>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+          <strong>YouTuber / ForagingStats Insight:</strong> Raw Fig/Mangrove/Helix drops earn ~18–34M/hr on maxed setups, while stacking <strong>12–15M Foraging XP/hr</strong> into EXP Share pets${bp ? ` (top live: <strong class="val-gold">${esc(bp.name)} @ ${fmtCoins(bp.safeCoinsPerMillionXp)}/1M XP</strong>)` : ''} adds another <strong>+20–35M/hr</strong>! Toggle <em>"+ Foraging Pet Lvl"</em> above to compare.
+        </div>
+      </div>
+    `;
+  } else if (cat === 'Pet Leveling' && s.petMarket?.pets?.length) {
+    stripHtml = `
+      <div class="bench-strip">
+        <div class="bench-head">
+          <span class="bench-title">Live Pet Leveling Market (SkyHelperBot Lv.1/100 → Max BIN Spreads After AH Tax)</span>
+          <span class="bench-sub">Grounded in 2025/2026 YouTuber XP logs (Foraging, Glacite Comms, Flares/Ghosts, M6 Giants)</span>
+        </div>
+        <div class="bench-grid" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr));">
+          ${s.petMarket.pets
+            .slice(0, 6)
+            .map(
+              (p) => `
+            <div class="bench-card">
+              <div class="bench-floor"><span>${esc(p.name)}</span><span class="badge badge-green">${esc(p.skill)}</span></div>
+              <div class="bench-metric"><strong class="val-gold">${fmtCoins(p.safeCoinsPerMillionXp)}</strong> <span class="val-muted">/ 1M XP</span></div>
+              <div style="font-size:10.5px; color:var(--text-muted);">L${p.loLvl} ${fmtCoins(p.buyPrice)} → L${p.hiLvl} ${fmtCoins(p.sellPrice)} (+${fmtCoins(p.netProfit)} net)</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
   }
 
+  const knownCats = new Set(['Dungeon', 'Kuudra', 'Slayer', 'Mining', 'Farming', 'Foraging', 'Fishing', 'Shard Hunting', 'Pet Leveling']);
   const rows = s.activeTasks
     .map((t) => {
       const pObj = t.empirical?.paces?.[pace];
@@ -1781,29 +1998,69 @@ function renderGameplay(s, el) {
       return { ...t, adjCph: adj.cph, adjMeta: adj, cycleText, activePaceObj: pObj };
     })
     .filter((t) => {
-      if (cat !== 'ALL' && t.category !== cat) return false;
-      return matchesSearch(t.name, t.category, t.where, t.island, t.description, t.requirements.join(' '));
+      if (cat === 'Other') {
+        if (knownCats.has(t.category)) return false;
+      } else if (cat !== 'ALL' && t.category !== cat) {
+        return false;
+      }
+      if (cat === 'Shard Hunting' && state.shardToolFilter !== 'all') {
+        const isPbh = Boolean(t.empirical?.shardHunting?.requiresPocketBlackHole);
+        if (state.shardToolFilter === 'pbh' && !isPbh) return false;
+        if (state.shardToolFilter === 'no_pbh' && isPbh) return false;
+      }
+      return matchesSearch(t.name, t.category, t.where, t.island, t.description, (t.requirements || []).join(' '));
     })
     .sort((a, b) => b.adjCph - a.adjCph);
 
   if (!rows.length) {
-    el.innerHTML = `${benchHtml}<div class="empty-state">No gameplay methods match your search or category filter.</div>`;
+    el.innerHTML = `${stripHtml}<div class="empty-state">No gameplay methods match your search or category filter.</div>`;
     return;
   }
 
+  const renderMethodTags = (t) => {
+    const emp = t.empirical || {};
+    const out = [];
+    if (emp.shardHunting) {
+      out.push(
+        emp.shardHunting.requiresPocketBlackHole
+          ? `<span class="badge badge-red" style="font-size:10px;" title="${esc(emp.shardHunting.note)}">Black Hole (Slows)</span>`
+          : `<span class="badge badge-green" style="font-size:10px;" title="${esc(emp.shardHunting.note)}">${esc(emp.shardHunting.shortBadge)}</span>`
+      );
+    }
+    if (emp.kismet) {
+      out.push(
+        emp.kismet.isProfitable
+          ? `<span class="badge badge-green" style="font-size:10px;">Kismet +${fmtCoins(emp.kismet.netEvPerRun)}</span>`
+          : `<span class="badge badge-muted" style="font-size:10px;">Skip Kismet</span>`
+      );
+    }
+    if (emp.keyCostPerRun > 0) {
+      out.push(`<span class="badge badge-amber" style="font-size:10px;">Key −${fmtCoins(emp.keyCostPerRun)}</span>`);
+    }
+    if (emp.tierAdjustments?.length) {
+      out.push(`<span class="badge badge-gold" style="font-size:10px;" title="Illogical lower-tier book prices capped at ≤ 0.5× higher tier">Tier Guard</span>`);
+    }
+    if (emp.shardEvPerRun > 0) {
+      out.push(`<span class="badge badge-blue" style="font-size:10px;">+Shards ${fmtCoins(emp.shardEvPerRun)}/r</span>`);
+    }
+    if (emp.foragingPetBonusHr > 0 && !state.includeForagingPets) {
+      out.push(`<span class="badge badge-green" style="font-size:10px;">+${fmtCoins(emp.foragingPetBonusHr)}/h w/ Pets</span>`);
+    }
+    return out.join(' ');
+  };
+
   el.innerHTML = `
-    ${benchHtml}
+    ${stripHtml}
     <div class="table-scroll">
       <table class="data-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>Method &amp; Location</th>
-            <th>Category / Status</th>
+            <th>Method &amp; Mechanics</th>
+            <th>Category</th>
             <th class="num">${paceLabel} Coins/Hr</th>
-            <th class="num">Eff. Rate &amp; S+ %</th>
-            <th class="num">Sample</th>
-            <th>Formula</th>
+            <th class="num">Eff. Rate &amp; Clear %</th>
+            <th>Math</th>
           </tr>
         </thead>
         <tbody>
@@ -1815,23 +2072,22 @@ function renderGameplay(s, el) {
               <td>
                 <div class="item-cell">
                   <span class="item-title">${esc(t.name)}</span>
-                  <span class="item-sub">${esc(t.where || t.island)}${t.warp ? ` · <span class="mono">${esc(t.warp)}</span>` : ''}</span>
+                  <span class="item-sub">${esc(t.where || t.island)}${t.warp ? ` · <span class="mono">${esc(t.warp)}</span>` : ''} ${renderMethodTags(t)}</span>
                 </div>
               </td>
               <td>
                 <div style="display:flex; flex-direction:column; gap:2px; align-items:flex-start;">
                   <span class="badge badge-blue">${esc(t.category)}</span>
-                  ${t.available ? '<span style="font-size:10.5px; color:var(--green);">Available</span>' : '<span style="font-size:10.5px; color:var(--amber);">Event-Gated</span>'}
+                  <span style="font-size:10.5px; color:var(--text-muted);">${t.contributors}p · ${t.communityTrackedHours.toFixed(0)}h</span>
                 </div>
               </td>
               <td class="num">
                 <div class="cost-compare">
                   <span class="val-gold">${fmtCoins(t.adjCph)}/hr</span>
-                  ${t.adjMeta.dragPct > 0 ? `<span style="font-size:10.5px; color:var(--amber);">−${t.adjMeta.dragPct}% fail drag</span>` : ''}
+                  ${t.adjMeta.dragPct > 0 ? `<span style="font-size:10.5px; color:var(--amber);">−${t.adjMeta.dragPct}% drag</span>` : ''}
                 </div>
               </td>
               <td class="num val-muted" style="font-size:12px;">${esc(t.cycleText)}</td>
-              <td class="num val-muted">${t.contributors}p · ${t.communityTrackedHours.toFixed(0)}h</td>
               <td><button class="btn-exec" type="button">Math →</button></td>
             </tr>
           `
@@ -1851,9 +2107,9 @@ function renderGameplay(s, el) {
         t.drops[0]?.itemTag || null,
         t.playbook,
         [
-          { label: `${paceLabel} / Hr`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
-          { label: t.empirical?.supportsSuccessOverride ? 'S+ / Clear Rate' : 'Active Pace', val: t.empirical?.supportsSuccessOverride ? `${t.adjMeta.sPct}% (−${t.adjMeta.dragPct}% drag)` : t.adjMeta.cycleLabel },
-          { label: 'Tracked Sample', val: `${t.contributors}p (${t.communityTrackedHours.toFixed(0)}h)` }
+          { label: `${paceLabel} (${expLabel})`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
+          { label: t.empirical?.supportsSuccessOverride ? 'Clear / S+ Rate' : 'Active Rate', val: t.empirical?.supportsSuccessOverride ? `${t.adjMeta.sPct}% (−${t.adjMeta.dragPct}% drag)` : t.adjMeta.cycleLabel },
+          { label: t.empirical?.keyCostPerRun > 0 ? 'Kuudra Key / Clear' : t.empirical?.kismet ? 'Kismet Reroll' : 'Tracked Sample', val: t.empirical?.keyCostPerRun > 0 ? `−${fmtCoins(t.empirical.keyCostPerRun)}` : t.empirical?.kismet ? (t.empirical.kismet.isProfitable ? `+${fmtCoins(t.empirical.kismet.netEvPerRun)}/S+` : 'Skip (−EV)') : `${t.contributors}p (${t.communityTrackedHours.toFixed(0)}h)` }
         ],
         { drops: t.drops, requirements: t.requirements, cphBreakdown: t.cphBreakdown, empirical: t.empirical }
       );
@@ -1867,6 +2123,8 @@ function renderMinions(s, el) {
   const specs = s.minionSpecs || [];
   const market = s.minionMarket;
   const fuels = s.minionFuels;
+  const sellMode = state.minionCfg.sellMode;
+  const sellLabel = sellMode === 'hopper' ? '90% Hopper AFK' : sellMode === 'npc' ? '100% NPC Sell' : 'Best BZ / NPC';
 
   if (!specs.length || !market) {
     el.innerHTML = `<div class="empty-state">Loading updated 54-minion database...</div>`;
@@ -1888,8 +2146,8 @@ function renderMinions(s, el) {
 
   el.innerHTML = `
     <div style="padding:10px 14px; border-bottom:1px solid var(--border); background:var(--bg-elevated); font-size:12px; color:var(--text-secondary); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-      <span><strong>Updated Post-2025 Mechanics:</strong> Corrupted Fragment NPC = <strong class="val-gold">1c</strong> (nerfed from 20c), Sulphur NPC = <strong>10c</strong> (BZ ~${(market.sulphurBzPerRawNet || 0).toFixed(1)}c), Berberis Injector = <strong>+15% speed + 288 Lush Berberis/d</strong> (Farming minions).</span>
-      <span class="mono val-muted">Click any minion for full step-by-step $/Day equation</span>
+      <span><strong>Offline NPC &amp; Post-2025 Mechanics:</strong> Showing <strong class="val-gold">${sellLabel}</strong> alongside guaranteed <strong>Offline NPC Profit/Day</strong> (100% NPC floor &amp; 90% Hopper infinite AFK). Corrupted Frag = <strong>1c</strong>, Sulphur = <strong>10c</strong>.</span>
+      <span class="mono val-muted">Click any minion for full $/Day + Offline NPC breakdown</span>
     </div>
     <div class="table-scroll">
       <table class="data-table">
@@ -1897,8 +2155,8 @@ function renderMinions(s, el) {
           <tr>
             <th>Minion</th>
             <th class="num">Eff. Time</th>
-            <th class="num">Primary + Bonus</th>
-            <th class="num">${slots} Slots/Day</th>
+            <th class="num">${slots} Slots (${sellLabel})</th>
+            <th class="num">${slots} Slots Offline NPC</th>
             <th class="num">Setup / Payback</th>
             <th>Formula</th>
           </tr>
@@ -1926,14 +2184,14 @@ function renderMinions(s, el) {
               </td>
               <td class="num">
                 <div class="cost-compare">
-                  <span>${fmtCoins(m.primaryDay)} + ${fmtCoins(m.bonusDay)}</span>
-                  ${m.fuelUpkeep > 0 ? `<span class="val-red" style="font-size:11px;">−${fmtCoins(m.fuelUpkeep)} fuel</span>` : `<span style="font-size:11px; color:var(--text-muted);">1× ${fmtCoins(m.coinsPerDay)}/d</span>`}
+                  <span class="val-gold">${fmtCoins(m.coinsPerDay * slots)}/d</span>
+                  <span class="val-green" style="font-size:11px;">${fmtCoins(m.coinsPerHour * slots)}/hr</span>
                 </div>
               </td>
               <td class="num">
                 <div class="cost-compare">
-                  <span class="val-gold">${fmtCoins(m.coinsPerDay * slots)}/d</span>
-                  <span class="val-green" style="font-size:11px;">${fmtCoins(m.coinsPerHour * slots)}/hr</span>
+                  <span style="color:var(--text-primary); font-weight:600;">${fmtCoins(m.offlineHopperDay * slots)}/d <span class="val-muted" style="font-size:10.5px;">(90% Hop)</span></span>
+                  <span style="font-size:11px; color:var(--text-muted);">100% NPC: ${fmtCoins(m.offlineNpcDay * slots)}/d · ${m.npcGuaranteedPct}% floor</span>
                 </div>
               </td>
               <td class="num">
@@ -1961,13 +2219,13 @@ function renderMinions(s, el) {
         commands: ['/is', `/bz ${m.productTags[0] || ''}`.trim()],
         steps: [
           `Craft or trade Tier ${m.tier} ${m.name} (est. minion craft cost ${fmtCoins(m.minionCraftCost)} + upgrades ${fmtCoins(m.upgCost)} = ${fmtCoins(m.setupCost)} each).${m.req ? ` Unlock: ${m.req}.` : ''}`,
-          `Apply selected loadout: Fuel (${fuels[state.minionCfg.fuel]?.name || 'E. Lava'}) + ${state.minionCfg.sellMode === 'hopper' ? 'Enchanted Hopper (90% AFK)' : 'Super Compactor 3000'}${state.minionCfg.diamondSpreading ? ' + Diamond Spreading' : ''}${m.isMobMinion && state.minionCfg.corruptSoil ? ' + Corrupt Soil' : ''}${m.isFarmingMinion && state.minionCfg.berberis ? ' + Berberis Fuel Injector' : ''}.`,
-          `Place across ${slots} minion slots → ${fmtCoins(m.coinsPerDay * slots)}/day (${fmtCoins(m.coinsPerHour * slots)}/hr) with ${m.paybackDays < 999 ? `${m.paybackDays} days` : 'N/A'} payback.`,
+          `Apply selected loadout: Fuel (${fuels[state.minionCfg.fuel]?.name || 'E. Lava'}) + ${state.minionCfg.sellMode === 'hopper' ? 'Enchanted Hopper (90% Infinite Offline AFK)' : state.minionCfg.sellMode === 'npc' ? 'Super Compactor 3000 → 100% NPC Sell' : 'Super Compactor 3000 (Best BZ/NPC)'}${state.minionCfg.diamondSpreading ? ' + Diamond Spreading' : ''}${m.isMobMinion && state.minionCfg.corruptSoil ? ' + Corrupt Soil' : ''}${m.isFarmingMinion && state.minionCfg.berberis ? ' + Berberis Fuel Injector' : ''}.`,
+          `Across ${slots} slots → ${fmtCoins(m.coinsPerDay * slots)}/day (${sellLabel}) · Guaranteed Offline NPC Floor: ${fmtCoins(m.offlineNpcDay * slots)}/day (100% NPC) or ${fmtCoins(m.offlineHopperDay * slots)}/day (90% Hopper AFK = ${fmtCoins(m.offlineHopperDay * slots * 30)}/month).`,
           `Note: ${m.note}`
         ],
         risks: [
           'Post-Jan 2025 Corrupt Soil Nerf: Corrupted Fragment NPC value is 1 coin (down from 20c), so Sulphur (10c NPC / BZ Enchanted Sulphur) & primary drops drive profit.',
-          'All Bazaar product prices are statistically smoothed over multi-day anchors to protect against temporary manipulation spikes.'
+          'Enchanted Hopper sells overflow automatically at 90% NPC forever while offline — zero Bazaar crash risk and zero storage cap.'
         ],
         links: [
           { label: 'Minions Wiki Guide', url: 'https://hypixelskyblock.minecraft.wiki/w/Minions' },
@@ -1976,15 +2234,25 @@ function renderMinions(s, el) {
       };
       openPlaybook(
         `${m.name} T${m.tier} (${slots} Slots)`,
-        `Passive Minion Money/Day Calculator · ${m.category}`,
+        `Passive Minion Money/Day & Offline NPC Calculator · ${m.category}`,
         m.productTags[0] || null,
         pb,
         [
-          { label: `${slots} Slots / Day`, val: fmtCoins(m.coinsPerDay * slots), cls: 'val-gold' },
-          { label: '1 Minion / Day', val: fmtCoins(m.coinsPerDay), cls: 'val-green' },
-          { label: `Payback (${fmtCoins(m.setupCost * slots)})`, val: m.paybackDays < 999 ? `${m.paybackDays} days` : '—' }
+          { label: `${slots} Slots (${sellLabel})`, val: `${fmtCoins(m.coinsPerDay * slots)}/d`, cls: 'val-gold' },
+          { label: 'Offline 90% Hopper', val: `${fmtCoins(m.offlineHopperDay * slots)}/d`, cls: 'val-green' },
+          { label: '100% NPC Floor', val: `${fmtCoins(m.offlineNpcDay * slots)}/d` }
         ],
-        { cphBreakdown: m.cphBreakdown, minionDrops: m.dropLines }
+        {
+          cphBreakdown: m.cphBreakdown,
+          minionDrops: m.dropLines,
+          minionOffline: {
+            slots,
+            activeDay: m.coinsPerDay * slots,
+            npcDay: m.offlineNpcDay * slots,
+            hopperDay: m.offlineHopperDay * slots,
+            npcGuaranteedPct: m.npcGuaranteedPct
+          }
+        }
       );
     });
   });
@@ -2496,9 +2764,126 @@ function renderDrawerBody() {
             .slice(0, 8)
             .map((d) => {
               const rateStr = d.ratePerHour > 0 && d.ratePerHour < 0.1 ? d.ratePerHour.toFixed(3) : d.ratePerHour.toFixed(1);
-              return `<div class="book-row"><span>${esc(d.itemName)} (${rateStr}/hr)</span><span class="val-gold">${fmtCoins(d.contributionPerHour)}/hr</span></div>`;
+              return `<div class="book-row"><span>${esc(d.itemName)} ${d.isShardBonus ? '<span class="badge badge-blue" style="font-size:9.5px;">Shard Bonus</span>' : ''} ${d.tierAnomaly ? '<span class="badge badge-amber" style="font-size:9.5px;">Tier-Capped</span>' : ''} (${rateStr}/hr)</span><span class="val-gold">${fmtCoins(d.contributionPerHour)}/hr</span></div>`;
             })
             .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Deep Mechanics Cards: Kismet Feather Reroll Guide, Wiki RNG Meter, Pocket Black Hole Audit, Tier Guard, Minions Offline NPC
+  let deepIntelHtml = '';
+  const empD = row.extra?.empirical;
+
+  if (empD?.kismet) {
+    const k = empD.kismet;
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <h3>Kismet Feather Reroll Strategy (${esc(k.chestName)} Chest · Live ${fmtCoins(k.kismetPrice)})</h3>
+        <div class="formula-card" style="border-left-color: ${k.isProfitable ? 'var(--green)' : 'var(--red)'};">
+          <div class="formula-eq" style="color:${k.isProfitable ? 'var(--green)' : 'var(--red)'};">${esc(k.verdict)}</div>
+          <ul class="formula-list">
+            <li>Expected Reroll Chest Net EV: <strong>${fmtCoins(k.rerollChestEv)}</strong> vs Live Kismet Feather Price: <strong>${fmtCoins(k.kismetPrice)}</strong></li>
+            <li>Decision Rule: Reroll iff first-roll chest net profit <span class="mono">V_chest &lt; ${fmtCoins(Math.max(0, k.keepThreshold))}</span>${k.isProfitable ? ` (triggers on ~${k.probRerollPct}% of runs → +${fmtCoins(k.netEvPerRun)}/S+ net)` : ' — NEVER reroll on this floor at current prices'}</li>
+          </ul>
+          <div class="book-grid" style="margin-top:8px;">
+            <div class="book-col">
+              <div class="book-col-title val-green">KEEP (Do NOT Use Kismet)</div>
+              ${k.keepItems.slice(0, 7).map((it) => `<div class="book-row" style="font-size:11.5px;"><span>${esc(it)}</span></div>`).join('')}
+            </div>
+            <div class="book-col">
+              <div class="book-col-title val-gold">REROLL WITH KISMET</div>
+              ${k.rerollItems.slice(0, 7).map((it) => `<div class="book-row" style="font-size:11.5px;"><span>${esc(it)}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (empD?.rngMeter?.best) {
+    const rm = empD.rngMeter;
+    const b = rm.best;
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <h3>Wiki RNG Meter Optimization (3× Linear Weight Formula)</h3>
+        <div class="formula-card" style="border-left-color: var(--gold);">
+          <div class="formula-eq">Optimal Target: ${esc(b.name)} — ${b.reqXp.toLocaleString()} XP/Score (${b.runsToGuarantee} runs to 100% guarantee)</div>
+          <ul class="formula-list">
+            <li>Drop Rate Boost: <span class="mono">${(b.baseProb * 100).toFixed(3)}% → ${(b.effProb * 100).toFixed(3)}%</span> (<strong>${b.boostMult}×</strong> effective odds · expected runs ${b.expectedRunsNoMeter} → <strong>${b.expectedRunsWithMeter}</strong>)</li>
+            <li>Live Net Value: <strong>${fmtCoins(b.netProfit)}</strong> (${fmtCoins(b.grossPrice)}${b.chestCost ? ` − ${fmtCoins(b.chestCost)} chest` : ''}) → Full Meter Value <strong>+${fmtCoins(b.fullMeterEvPerRun)}/run</strong></li>
+            ${rm.launchNote ? `<li style="color:var(--amber);">${esc(rm.launchNote)}</li>` : ''}
+          </ul>
+          ${
+            rm.alternatives?.length > 1
+              ? `<div class="book-col" style="margin-top:6px;">
+                  <div class="book-col-title">RNG Meter Target Ranking (Live Net Profit / Meter Score)</div>
+                  ${rm.alternatives
+                    .map(
+                      (alt) =>
+                        `<div class="book-row" style="font-size:11.5px;"><span>${esc(alt.name)} (${alt.reqXp.toLocaleString()} XP · ${alt.runsToGuarantee} runs)</span><span class="val-gold">+${fmtCoins(alt.fullMeterEvPerRun)}/run</span></div>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  if (empD?.shardHunting) {
+    const sh = empD.shardHunting;
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <h3>Shard Hunting Tool &amp; Pocket Black Hole Check</h3>
+        <div class="formula-card" style="border-left-color: ${sh.requiresPocketBlackHole ? 'var(--red)' : 'var(--green)'};">
+          <div class="formula-eq">${esc(sh.toolLabel)} — ${sh.requiresPocketBlackHole ? `Slows Kills/Hr (−${sh.slowdownPctPf}% PF / −${sh.slowdownPctChill}% Starter)` : 'Zero Pocket Black Hole Slowdown'}</div>
+          <ul class="formula-list">
+            <li>${esc(sh.note)}</li>
+          </ul>
+        </div>
+      </div>
+    `;
+  }
+
+  if (row.extra?.tierAnomaly || empD?.tierAdjustments?.length) {
+    const ta = row.extra?.tierAnomaly;
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <h3>Illogical Tier Pricing Guard (2-for-1 Book Combine Parity)</h3>
+        <div class="formula-card" style="border-left-color: var(--amber);">
+          <ul class="formula-list">
+            ${ta ? `<li>${esc(ta.reason)}</li>` : ''}
+            ${(empD?.tierAdjustments || []).map((line) => `<li>${esc(line)}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    `;
+  }
+
+  if (row.extra?.minionOffline) {
+    const mo = row.extra.minionOffline;
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <h3>Offline NPC vs Active Collect Comparison (${mo.slots} Slots)</h3>
+        <div class="stat-verify-grid" style="grid-template-columns:repeat(3, 1fr);">
+          <div class="stat-mini">
+            <div class="stat-mini-label">Selected Mode</div>
+            <div class="stat-mini-val val-gold">${fmtCoins(mo.activeDay)}/d</div>
+            <div style="font-size:10.5px; color:var(--text-muted);">${fmtCoins(mo.activeDay * 30)}/mo</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">100% NPC Floor</div>
+            <div class="stat-mini-val">${fmtCoins(mo.npcDay)}/d</div>
+            <div style="font-size:10.5px; color:var(--text-muted);">${fmtCoins(mo.npcDay * 30)}/mo</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">90% Hopper AFK</div>
+            <div class="stat-mini-val val-green">${fmtCoins(mo.hopperDay)}/d</div>
+            <div style="font-size:10.5px; color:var(--text-muted);">${fmtCoins(mo.hopperDay * 30)}/mo (${mo.npcGuaranteedPct}% safe)</div>
+          </div>
         </div>
       </div>
     `;
@@ -2519,6 +2904,7 @@ function renderDrawerBody() {
     </div>
 
     ${formulaHtml}
+    ${deepIntelHtml}
     ${statVerifyHtml}
 
     ${

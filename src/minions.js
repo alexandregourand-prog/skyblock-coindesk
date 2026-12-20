@@ -204,6 +204,21 @@ export function evaluateMinion(minionSpec, liveMarket, cfg = {}) {
   const netCoinsDay = grossCoinsDay - fuelUpkeepDay;
   const netCoinsHour = netCoinsDay / 24;
 
+  // Explicit Offline NPC profit benchmarks (always computed alongside selected sellMode):
+  //  - 100% NPC Sell Floor (collect & sell directly to NPC — immune to Bazaar crashes)
+  //  - 90% Enchanted Hopper (infinite 100% Offline AFK — never fills storage)
+  let rawNpcPrimaryDay = 0;
+  for (const d of minionSpec.liveDrops) {
+    rawNpcPrimaryDay += harvestsPerDay * d.qty * d.npcPerRaw;
+  }
+  const rawNpcDiaDay = useDiamondSpreading ? diamondsPerDay * liveMarket.diamondNpc : 0;
+  const rawNpcCorruptDay = useCorruptSoil ? harvestsPerDay * (liveMarket.sulphurNpc + liveMarket.corruptFragNpc) : 0;
+  const rawNpcBerbDay = useBerberis ? 288 * liveMarket.berberisNpc : 0;
+  const offlineNpcGrossDay = rawNpcPrimaryDay + rawNpcDiaDay + rawNpcCorruptDay + rawNpcBerbDay;
+  const offlineNpcDay = offlineNpcGrossDay - fuelUpkeepDay;
+  const offlineHopperDay = offlineNpcGrossDay * 0.90 - fuelUpkeepDay;
+  const npcGuaranteedPct = netCoinsDay > 0 ? Math.min(100, Math.round((Math.max(0, offlineHopperDay) / netCoinsDay) * 100)) : 0;
+
   // 7. Live setup cost (1 minion + permanent upgrades/fuel)
   let upgradesCost = sellMode === 'hopper' || useCorruptSoil ? liveMarket.upgrades.ENCHANTED_HOPPER : liveMarket.upgrades.SUPER_COMPACTOR_3000;
   if (!fuel.consumable && fuel.bzTag) upgradesCost += liveMarket.fuelCosts[fuelKey] || 0;
@@ -218,7 +233,6 @@ export function evaluateMinion(minionSpec, liveMarket, cfg = {}) {
 
   // Storage fill time estimate (items/day compacted vs maxStorage)
   const rawItemsDay = harvestsPerDay * totalItemsPerHarvest + diamondsPerDay;
-  const compactedStacksPerDay = rawItemsDay / 160 / 64;
   const hoursToFill =
     sellMode === 'hopper'
       ? 9999
@@ -241,8 +255,8 @@ export function evaluateMinion(minionSpec, liveMarket, cfg = {}) {
     ...(fuelUpkeepDay > 0
       ? [`Consumable Fuel Upkeep = -${formatCoins(fuelUpkeepDay)}/day (${fuel.name})`]
       : []),
-    `Net Profit (1 Minion) = ${formatCoins(grossCoinsDay)} - ${formatCoins(fuelUpkeepDay)} = ${formatCoins(netCoinsDay)}/day (${formatCoins(netCoinsHour)}/hr)`,
-    `Total (${slots} Slots) = ${formatCoins(netCoinsDay)} × ${slots} = ${formatCoins(netCoinsDay * slots)}/day (${formatCoins(netCoinsHour * slots)}/hr)`
+    `Offline NPC Comparison (1 Minion): 100% NPC Sell = ${formatCoins(offlineNpcDay)}/day · 90% Hopper AFK = ${formatCoins(offlineHopperDay)}/day (${npcGuaranteedPct}% of active rate guaranteed offline)`,
+    `Total (${slots} Slots) = ${formatCoins(netCoinsDay * slots)}/day Active · ${formatCoins(offlineNpcDay * slots)}/day (100% NPC) · ${formatCoins(offlineHopperDay * slots)}/day (90% Hopper AFK)`
   ];
 
   return {
@@ -265,6 +279,9 @@ export function evaluateMinion(minionSpec, liveMarket, cfg = {}) {
     grossCoinsDay,
     coinsPerDay: netCoinsDay,
     coinsPerHour: netCoinsHour,
+    offlineNpcDay,
+    offlineHopperDay,
+    npcGuaranteedPct,
     setupCost,
     minionCraftCost: minionSpec.minionCraftCost,
     upgradesCost,
