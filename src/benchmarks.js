@@ -2,6 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatCoins } from './playbooks.js';
+import {
+  MAGIC_FIND_CONFIG,
+  calcMagicFindMult,
+  classifyMagicFindEligibility,
+  getWikiTableForSlug,
+  evaluateWikiTable
+} from './wiki-math.js';
+
+export { MAGIC_FIND_CONFIG };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DUNGEON_BENCH_PATH = path.resolve(__dirname, '../data/dungeon_benchmarks.json');
@@ -105,8 +114,10 @@ export function calcFailureAdjustedRate({
  *   E[R] = sum_{k=0}^{N-1} prod_{j=0}^{k-1} (1 - p_j)
  *   p_eff = 1 / E[R]
  */
-export function calcRngMeterBoost(baseProb, requiredXp, xpPerRun, pityMult = 1.0) {
-  const p0 = Math.max(1e-6, Math.min(0.99, Number(baseProb) || 0.001));
+export function calcRngMeterBoost(baseProb, requiredXp, xpPerRun, pityMult = 1.0, mfMult = 1.0) {
+  const rawP0 = Math.max(1e-6, Math.min(0.99, Number(baseProb) || 0.001));
+  const m = Math.max(1, Number(mfMult) || 1);
+  const p0 = Math.min(0.99, rawP0 * m);
   const effXpPerRun = Math.max(1, (Number(xpPerRun) || 300) * pityMult);
   const N = Math.max(1, Math.min(100_000, Math.ceil(requiredXp / effXpPerRun)));
   let surv = 1;
@@ -122,10 +133,12 @@ export function calcRngMeterBoost(baseProb, requiredXp, xpPerRun, pityMult = 1.0
     runsToGuarantee: N,
     expectedRunsNoMeter: Number((1 / p0).toFixed(1)),
     expectedRunsWithMeter: Number(expectedRuns.toFixed(1)),
+    rawBaseProb: rawP0,
     baseProb: p0,
     effProb,
     deltaProb: Math.max(0, effProb - p0),
-    boostMult: Number((effProb / p0).toFixed(2))
+    boostMult: Number((effProb / p0).toFixed(2)),
+    mfMultApplied: Number(m.toFixed(2))
   };
 }
 
@@ -219,48 +232,61 @@ export const DUNGEON_RNG_METER_TABLES = {
   }
 };
 
+const BLAZE_SLAYER_METER = {
+  xpPerBoss: 500,
+  isSlayer: true,
+  targets: [
+    { tag: 'HIGH_CLASS_ARCHFIEND_DICE', name: 'High Class Archfiend Dice', reqXp: 280_000, baseProb: 0.0025 },
+    { tag: 'WILSON_ENGINEERING_PLANS', name: "Wilson's Engineering Plans", reqXp: 550_000, baseProb: 0.0009 },
+    { tag: 'SUBZERO_INVERTER', name: 'Subzero Inverter', reqXp: 550_000, baseProb: 0.0009 },
+    { tag: 'ENCHANTMENT_ULTIMATE_REITERATE_1', name: 'Duplex I', reqXp: 110_000, baseProb: 0.0179 }
+  ]
+};
+
+const TARANTULA_SLAYER_METER = {
+  xpPerBoss: 1_500,
+  isSlayer: true,
+  targets: [
+    { tag: 'PRIMORDIAL_EYE', name: 'Primordial Eye', reqXp: 1_450_000, baseProb: 0.00025 },
+    { tag: 'SHRIVELED_WASP', name: 'Shriveled Wasp', reqXp: 240_000, baseProb: 0.0010 },
+    { tag: 'DIGESTED_MOSQUITO', name: 'Digested Mosquito', reqXp: 420_000, baseProb: 0.0007 }
+  ]
+};
+
 export const SLAYER_RNG_METER_TABLES = {
-  'blaze-slayer': {
-    xpPerBoss: 500,
-    targets: [
-      { tag: 'HIGH_CLASS_ARCHFIEND_DICE', name: 'High Class Archfiend Dice', reqXp: 280_000, baseProb: 0.0018 },
-      { tag: 'WILSON_ENGINEERING_PLANS', name: "Wilson's Engineering Plans", reqXp: 550_000, baseProb: 0.0009 },
-      { tag: 'SUBZERO_INVERTER', name: 'Subzero Inverter', reqXp: 550_000, baseProb: 0.0009 },
-      { tag: 'ENCHANTMENT_ULTIMATE_DUPLEX_1', name: 'Duplex I', reqXp: 110_000, baseProb: 0.0045 }
-    ]
-  },
+  'blaze-slayer': BLAZE_SLAYER_METER,
+  'inferno-demonlord': BLAZE_SLAYER_METER,
   't4-voidglooms': {
     xpPerBoss: 500,
+    isSlayer: true,
     targets: [
-      { tag: 'JUDGEMENT_CORE', name: 'Judgement Core', reqXp: 885_000, baseProb: 0.00057 },
-      { tag: 'EXCEEDINGLY_RARE_ENDER_ARTIFACT_UPGRADER', name: 'Ender Artifact Upgrader', reqXp: 650_000, baseProb: 0.00077 },
-      { tag: 'ENCHANTMENT_ENDER_SLAYER_7', name: 'Ender Slayer VII', reqXp: 1_200_000, baseProb: 0.00042 }
+      { tag: 'JUDGEMENT_CORE', name: 'Judgement Core', reqXp: 885_000, baseProb: 0.00075 },
+      { tag: 'EXCEEDINGLY_RARE_ENDER_ARTIFACT_UPGRADER', name: 'Ender Artifact Upgrader', reqXp: 650_000, baseProb: 0.0003 },
+      { tag: 'ENDSTONE_IDOL', name: 'Endstone Idol (Ender Slayer VII)', reqXp: 1_200_000, baseProb: 0.00025 }
     ]
   },
   't4-voidglooms-fd': {
     xpPerBoss: 500,
+    isSlayer: true,
     targets: [
-      { tag: 'JUDGEMENT_CORE', name: 'Judgement Core', reqXp: 885_000, baseProb: 0.00057 }
+      { tag: 'JUDGEMENT_CORE', name: 'Judgement Core', reqXp: 885_000, baseProb: 0.00075 }
     ]
   },
   'revenant-slayer': {
     xpPerBoss: 1_500,
+    isSlayer: true,
     targets: [
-      { tag: 'WARDEN_HEART', name: 'Warden Heart', reqXp: 3_629_000, baseProb: 0.000138 },
-      { tag: 'SHARD_OF_THE_SHREDDED', name: 'Shard of the Shredded', reqXp: 525_000, baseProb: 0.00095 },
-      { tag: 'SCYTHE_BLADE', name: 'Scythe Blade', reqXp: 460_000, baseProb: 0.0011 }
+      { tag: 'WARDEN_HEART', name: 'Warden Heart', reqXp: 3_629_000, baseProb: 0.00015 },
+      { tag: 'SHARD_OF_THE_SHREDDED', name: 'Shard of the Shredded', reqXp: 525_000, baseProb: 0.0006 },
+      { tag: 'SCYTHE_BLADE', name: 'Scythe Blade', reqXp: 460_000, baseProb: 0.0010 }
     ]
   },
-  'tarantula-slayer-crimson-isle': {
-    xpPerBoss: 1_500,
-    targets: [
-      { tag: 'PRIMORDIAL_EYE', name: 'Primordial Eye', reqXp: 1_450_000, baseProb: 0.00075 },
-      { tag: 'SHRIVELED_WASP', name: 'Shriveled Wasp', reqXp: 240_000, baseProb: 0.0045 }
-    ]
-  },
+  'tarantula-slayer-crimson-isle': TARANTULA_SLAYER_METER,
+  'tarantula-slayer': TARANTULA_SLAYER_METER,
   'sven-slayer': {
     xpPerBoss: 1_500,
-    launchNote: 'SkyBlock 0.27.4/0.28 note: Wolf Slayer RNG Meter for brand-new T5 chase drops (Soul of the Omega / Plasma Nucleus) was gated at launch to prevent stockpiled-XP market floods; shown below at 1,500 XP/T5 boss once active.',
+    isSlayer: true,
+    launchNote: 'SkyBlock 0.28 note: Wolf Slayer RNG Meter for brand-new T5 chase drops (Soul of the Omega / Plasma Nucleus) was gated at launch to prevent stockpiled-XP floods; shown below at 1,500 XP/T5 boss once active.',
     targets: [
       { tag: 'SOUL_OF_THE_OMEGA', name: 'Soul of the Omega', reqXp: 1_650_000, baseProb: 0.0003 },
       { tag: 'PLASMA_NUCLEUS', name: 'Plasma Nucleus', reqXp: 2_500_000, baseProb: 0.0002 },
@@ -269,17 +295,18 @@ export const SLAYER_RNG_METER_TABLES = {
   }
 };
 
-export function evaluateOptimalRngMeter(table, priceResolver, xpMult = 1.0) {
+export function evaluateOptimalRngMeter(table, priceResolver, xpMult = 1.0, mfMult = 1.0) {
   if (!table?.targets?.length) return null;
   let best = null;
   const evaluated = [];
+  const effectiveMfMult = table.isSlayer ? Math.max(1, Number(mfMult) || 1) : 1.0;
   for (const tgt of table.targets) {
     const gross = priceResolver(tgt.tag) || 0;
     const net = Math.max(0, gross - (tgt.chestCost || 0));
     if (net <= 0) continue;
-    const boost = calcRngMeterBoost(tgt.baseProb, tgt.reqXp, (table.xpPerSPlus || table.xpPerBoss || 300) * xpMult);
+    const boost = calcRngMeterBoost(tgt.baseProb, tgt.reqXp, (table.xpPerSPlus || table.xpPerBoss || 300) * xpMult, 1.0, effectiveMfMult);
     const fullMeterEvPerRun = boost.deltaProb * net;
-    // Marginal uplift over typical unoptimized/casual player baseline (~50% of optimal theoretical gain)
+    // Marginal uplift over typical unoptimized/casual player baseline (~55% of optimal theoretical gain)
     const marginalEvPerRun = fullMeterEvPerRun * 0.55;
     const coinsPerXp = net / Math.max(1, tgt.reqXp);
     const entry = {
@@ -300,6 +327,8 @@ export function evaluateOptimalRngMeter(table, priceResolver, xpMult = 1.0) {
     best,
     alternatives: evaluated.slice(0, 4),
     chestName: table.chestName || 'Boss Drop',
+    isSlayer: Boolean(table.isSlayer),
+    xpPerRun: (table.xpPerSPlus || table.xpPerBoss || 300) * xpMult,
     launchNote: table.launchNote || null
   };
 }
@@ -703,19 +732,25 @@ const DUNGEON_MODEL_PARAMS = {
   }
 };
 
+const BLAZE_T4_MODEL = {
+  type: 'Slayer',
+  unitLabel: 'bosses/hr',
+  questFee: 150_000,
+  salvageRatio: 0,
+  learn: { pMin: 0.62, tau: 150, alphaSlow: 0.25, tauTime: 150 },
+  evidence: '2026 YouTube 500–1,000 T4 Blaze logs & Reddit sustained human rates (incl. 150k T4 spawn fee & boss deaths)',
+  paces: {
+    perm: { label: 'Endgame / Sweat', spawnSec: 18, killSec: 36, downSec: 8, successRate: 0.97, failExtraSec: 10 },
+    pf: { label: 'Experienced / Realistic', spawnSec: 25, killSec: 48, downSec: 15, successRate: 0.91, failExtraSec: 18 },
+    chill: { label: 'Budget / Chill', spawnSec: 35, killSec: 70, downSec: 20, successRate: 0.78, failExtraSec: 25 }
+  }
+};
+
 const SLAYER_KUUDRA_MODELS = {
-  'blaze-slayer': {
-    type: 'Slayer',
-    unitLabel: 'bosses/hr',
-    questFee: 50_000,
-    salvageRatio: 0,
-    learn: { pMin: 0.62, tau: 150, alphaSlow: 0.25, tauTime: 150 },
-    evidence: '2026 YouTube 500–1,000 T4 Blaze logs & Reddit sustained human rates (incl. boss deaths burning 50k spawn fee)',
-    paces: {
-      perm: { label: 'Endgame / Sweat', spawnSec: 18, killSec: 36, downSec: 8, successRate: 0.97, failExtraSec: 10 },
-      pf: { label: 'Experienced / Realistic', spawnSec: 25, killSec: 48, downSec: 15, successRate: 0.91, failExtraSec: 18 },
-      chill: { label: 'Budget / Chill', spawnSec: 35, killSec: 70, downSec: 20, successRate: 0.78, failExtraSec: 25 }
-    }
+  'blaze-slayer': BLAZE_T4_MODEL,
+  'inferno-demonlord': {
+    ...BLAZE_T4_MODEL,
+    displayNameOverride: 'Inferno Demonlord T4 (Blaze Slayer)'
   },
   't4-voidglooms': {
     type: 'Slayer',
@@ -1537,6 +1572,20 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
   const mayor = ctx.mayor || null;
   const kismetPrice = ctx.kismetPrice || 1_500_000;
   const tierAdjustments = ctx.tierAdjustments || [];
+  const defaultMf = ctx.defaultMf ?? MAGIC_FIND_CONFIG.defaultMf;
+  const magicFind = classifyMagicFindEligibility(task);
+  const wikiTable = getWikiTableForSlug(slug);
+
+  const makeComparison = (communityPfCph, hybridPfCph, pureWikiPfCph) => {
+    const deltaHybridVsCommPct =
+      communityPfCph > 100_000 ? Number((((hybridPfCph - communityPfCph) / communityPfCph) * 100).toFixed(1)) : null;
+    return {
+      communityPfCph,
+      hybridPfCph,
+      pureWikiPfCph,
+      deltaHybridVsCommPct
+    };
+  };
 
   // ---------------------------------------------------------------------------
   // 1. DUNGEON FLOORS (F5–F7, M3–M7 + F1/F2/M1/M2 shards)
@@ -1551,21 +1600,42 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     const existingTags = (task.drops || []).map((d) => d.itemTag);
     const shardBonus = computeDungeonShardEv(dngKey, existingTags, priceResolver);
 
-    // B) Wiki RNG Meter Evaluation (Optimal Target)
-    const rngMeterEval = evaluateOptimalRngMeter(DUNGEON_RNG_METER_TABLES[dngKey], priceResolver, 1.0);
+    // B) Wiki RNG Meter Evaluation (Optimal Target — chests not affected by MF)
+    const rngMeterEval = evaluateOptimalRngMeter(DUNGEON_RNG_METER_TABLES[dngKey], priceResolver, 1.0, 1.0);
     const rngMeterMarginalEv = rngMeterEval?.best?.marginalEvPerRun || 0;
+    const rngMeterFullEv = rngMeterEval?.best?.fullMeterEvPerRun || 0;
 
     // C) Kismet Feather Reroll EV & Explicit Keep/Reroll Rules
     const kismetEval = evaluateKismetReroll(dngKey, priceResolver, kismetPrice, rngMeterEval);
     const kismetBonusEv = kismetEval?.isProfitable ? kismetEval.netEvPerRun : 0;
 
-    // Default realistic EV/S+ includes Base Chest EV + Dungeon Shards + Optimal RNG Meter marginal EV + (+EV Kismet)
+    // D) Community Telemetry EV vs Pure Wiki Math EV
     const evPerSPlusBaseWithShards = baseChestEvPerSPlus + shardBonus.evPerRun;
     const evPerSPlusFull = evPerSPlusBaseWithShards + rngMeterMarginalEv + kismetBonusEv;
 
     const permCph = evPerSPlusFull * dng.paces.perm.rewardEqRunsPerHour;
     const pfCph = evPerSPlusFull * dng.paces.pf.rewardEqRunsPerHour;
     const chillCph = evPerSPlusFull * dng.paces.chill.rewardEqRunsPerHour;
+
+    let wikiMath = null;
+    if (wikiTable) {
+      const we = evaluateWikiTable(wikiTable, priceResolver, { mf: defaultMf, slayerBonus: 0 });
+      const wikiFullEv = we.netEvPerUnit + rngMeterFullEv + kismetBonusEv;
+      const hybridPfCph = wikiFullEv * dng.paces.pf.rewardEqRunsPerHour;
+      const pureWikiPfCph = wikiFullEv * wikiTable.theoreticalRates.pf;
+      wikiMath = {
+        ...we,
+        rngMeterFullEv,
+        kismetBonusEv,
+        fullEvPerUnit: wikiFullEv,
+        empiricalRates: {
+          perm: dng.paces.perm.rewardEqRunsPerHour,
+          pf: dng.paces.pf.rewardEqRunsPerHour,
+          chill: dng.paces.chill.rewardEqRunsPerHour
+        },
+        comparison: makeComparison(pfCph, hybridPfCph, pureWikiPfCph)
+      };
+    }
 
     // Stacked Passive Combat Pet Leveling note
     const combatPet = petMarket?.gdrag || petMarket?.bestBySkill?.Combat;
@@ -1593,12 +1663,10 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
 
     const pf = dng.paces.pf;
     const perm = dng.paces.perm;
-
-    // Preview learning curve at <100 runs so user immediately sees impact
     const newCurve = applyLearningCurve({ baseRate: pf.sPlusRate, ...dng.learn, expKey: 'new' });
 
     return {
-      modelType: `Dungeon (${dng.requiresSPlusBedrock ? 'S+ Bedrock' : 'Obsidian/S+'} · Shards + RNG Meter + Kismet + Learning Curve)`,
+      modelType: `Dungeon (${dng.requiresSPlusBedrock ? 'S+ Bedrock' : 'Obsidian/S+'} · Wiki + Community + Kismet + Meter)`,
       supportsSuccessOverride: true,
       supportsLearningCurve: true,
       learn: dng.learn,
@@ -1610,8 +1678,11 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       shardItems: shardBonus.items,
       rngMeter: rngMeterEval,
       rngMeterMarginalEv,
+      rngMeterFullEv,
       kismet: kismetEval,
       kismetBonusEv,
+      magicFind,
+      wikiMath,
       salvageRatio: dng.salvageRatio,
       requiresSPlusBedrock: dng.requiresSPlusBedrock,
       petBonusNote,
@@ -1625,20 +1696,26 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
         chill: buildPaceEntry(dng.paces.chill, chillCph)
       },
       cphBreakdown: {
-        formula: `${pf.runsPerHour} eff. S+/hr (${pf.sPlusRatePct}% S+) × [${formatCoins(baseChestEvPerSPlus)} chest + ${formatCoins(shardBonus.evPerRun)} shards${rngMeterMarginalEv > 0 ? ` + ${formatCoins(rngMeterMarginalEv)} meter` : ''}${kismetBonusEv > 0 ? ` + ${formatCoins(kismetBonusEv)} Kismet` : ''}] = ${formatCoins(pfCph)}/hr`,
+        formula: wikiMath
+          ? `Hybrid: ${pf.runsPerHour} eff. S+/hr × ${formatCoins(wikiMath.fullEvPerUnit)} Wiki EV = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr (Comm: ${formatCoins(pfCph)}/hr)`
+          : `${pf.runsPerHour} eff. S+/hr (${pf.sPlusRatePct}% S+) × ${formatCoins(evPerSPlusFull)}/S+ = ${formatCoins(pfCph)}/hr`,
         lines: [
           `Profile-Sampled Median S+ PB (>20 comps): ${formatSec(dng.pbMedianSec)} (IQR: ${formatSec(dng.pbQ1Sec)}–${formatSec(dng.pbQ3Sec)}, n=${dng.profilesOver20})`,
           `S+ Failure & Learning Curve${dng.requiresSPlusBedrock ? ' (Bedrock LOST <300 score!)' : ''}: Experienced PF ${pf.sPlusRatePct}% S+ (−${pf.failDragPct}% drag) · New (<100 runs) drops to ${Math.round(newCurve.successRate * 100)}% S+ (+${Math.round((newCurve.timeMult - 1) * 100)}% slower cycle)!`,
-          `Base Chest Loot EV / S+ Run: ${formatCoins(baseChestEvPerSPlus)}/run`,
+          ...(wikiMath
+            ? [`Dual-Dataset Check: Hybrid (Empirical S+/hr × Wiki Table) = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr · Pure Wiki = ${formatCoins(wikiMath.comparison.pureWikiPfCph)}/hr · Community Telemetry = ${formatCoins(pfCph)}/hr`]
+            : []),
+          `Base Chest Loot EV / S+ Run (Community): ${formatCoins(baseChestEvPerSPlus)}/run`,
           ...(shardBonus.evPerRun > 0
             ? [`Catacombs Attribute Shards Bonus: +${formatCoins(shardBonus.evPerRun)}/run (${shardBonus.items.map((x) => `${x.ratePerRun}× ${x.name} @ ${formatCoins(x.unitPrice)}`).join(', ')})`]
             : []),
           ...(rngMeterEval
-            ? [`Optimal RNG Meter (Wiki 3× Formula): Select ${rngMeterEval.best.name} (${rngMeterEval.best.reqXp.toLocaleString()} score = ${rngMeterEval.best.runsToGuarantee} S+ runs) → boosts drop odds ${(rngMeterEval.best.baseProb * 100).toFixed(3)}% → ${(rngMeterEval.best.effProb * 100).toFixed(3)}% (${rngMeterEval.best.boostMult}×, full meter value +${formatCoins(rngMeterEval.best.fullMeterEvPerRun)}/run; +${formatCoins(rngMeterMarginalEv)}/run marginal uplift)`]
+            ? [`Optimal RNG Meter (Wiki 3× Formula): Select ${rngMeterEval.best.name} (${rngMeterEval.best.reqXp.toLocaleString()} score = ${rngMeterEval.best.runsToGuarantee} S+ runs) → boosts drop odds ${(rngMeterEval.best.baseProb * 100).toFixed(3)}% → ${(rngMeterEval.best.effProb * 100).toFixed(3)}% (${rngMeterEval.best.boostMult}×, full meter value +${formatCoins(rngMeterFullEv)}/run)`]
             : []),
           ...(kismetEval
             ? [`Kismet Feather (${formatCoins(kismetEval.kismetPrice)} live BZ): ${kismetEval.verdict}`]
             : []),
+          `Magic Find (0.27.3): ${magicFind.note}`,
           ...(petBonusNote ? [petBonusNote] : [])
         ]
       }
@@ -1646,7 +1723,7 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. SLAYERS (INCL. SVEN T5) & KUUDRA (T1–T5 WITH LIVE KEY DEDUCTION!)
+  // 2. SLAYERS (0.27.3 UNIFIED + 0.28 SVEN T5) & KUUDRA (T1–T5 WIKI + LIVE KEYS)
   // ---------------------------------------------------------------------------
   const sk = SLAYER_KUUDRA_MODELS[slug];
   if (sk) {
@@ -1672,54 +1749,52 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     const existingTags = new Set((task.drops || []).map((d) => d.itemTag));
     const krakenBonusPerRun = kKey && !existingTags.has('SHARD_KRAKEN') ? kKey.krakenEvPerRun : 0;
 
-    // Slayer RNG Meter (with Aatrox +25% XP if active)
-    const aatroxMult = mayor?.name?.toLowerCase().includes('aatrox') ? 1.25 : 1.0;
-    const rngMeterEval = !sk.isKuudra ? evaluateOptimalRngMeter(SLAYER_RNG_METER_TABLES[slug], priceResolver, aatroxMult) : null;
-    const rngMeterMarginalEv = rngMeterEval?.best?.marginalEvPerRun || 0;
+    // Post-0.27.3 Magic Find Multiplier for Slayers (+10 Slayer Lv.9 bonus!)
+    const slayerBonus = !sk.isKuudra ? (magicFind.slayerBonusMf ?? MAGIC_FIND_CONFIG.slayerLevel9Bonus) : 0;
+    const slayerMfMult = !sk.isKuudra ? calcMagicFindMult(defaultMf + slayerBonus) : 1.0;
 
-    // Sven T5 Live Wiki Drop-Table Cross-Check (SkyBlock 0.28 exact 21-item drop table!)
-    let svenT5WikiEv = null;
-    if (sk.isSvenT5) {
-      const t5Drops = [
-        ['WOLF_TOOTH', 64.0],
-        ['GOLDEN_TOOTH', 0.10],
-        ['HAMSTER_WHEEL', 0.20], // 4× at 5%
-        ['SHARD_PACKMASTER', 0.01],
-        ['SHARD_PARAGON', 0.002],
-        ['SLAYENT_RING', 0.0015],
-        ['OVERFLUX_CAPACITOR', 0.001],
-        ['BOWL_OF_FRESH_AIR', 0.001],
-        ['EVER_REGENERATING_HEART', 0.0015],
-        ['NATURE_SPIRIT', 0.00075],
-        ['POINTY_EYE', 0.00075],
-        ['SOUL_OF_THE_OMEGA', 0.0003],
-        ['PLASMA_NUCLEUS', 0.0002],
-        ['DYE_CELESTE', 0.00001]
-      ];
-      let grossPerBoss = 0;
-      for (const [dTag, chance] of t5Drops) {
-        grossPerBoss += (priceResolver(dTag) || 0) * chance;
-      }
-      // Assume realistic ~220 Magic Find (~2.2x multiplier on <5% non-shard/non-guaranteed drops, ~1.8x blended)
-      const grossMfBlended = grossPerBoss * 1.85;
-      svenT5WikiEv = {
-        baseGrossPerBoss: grossPerBoss,
-        mfBlendedGrossPerBoss: grossMfBlended,
-        netPerBoss: Math.max(0, grossMfBlended - sk.questFee)
-      };
-    }
+    // Slayer RNG Meter (with Aatrox +25% XP if active + post-0.27.3 Magic Find!)
+    const aatroxMult = mayor?.name?.toLowerCase().includes('aatrox') ? 1.25 : 1.0;
+    const rngMeterEval = !sk.isKuudra
+      ? evaluateOptimalRngMeter(SLAYER_RNG_METER_TABLES[slug], priceResolver, aatroxMult, slayerMfMult)
+      : null;
+    const rngMeterMarginalEv = rngMeterEval?.best?.marginalEvPerRun || 0;
+    const rngMeterFullEv = rngMeterEval?.best?.fullMeterEvPerRun || 0;
 
     const extraFeeDrainPerSuccess = (p) => (sk.questFee > 0 && p.successRate > 0 ? sk.questFee * ((1 - p.successRate) / p.successRate) : 0);
 
-    // Calibrate clean EV per unit
+    // Post-0.27.3 / 0.28 Pure Mathematical Wiki Drop Table Evaluation
+    let wikiMath = null;
+    if (wikiTable) {
+      const we = evaluateWikiTable(wikiTable, priceResolver, {
+        mf: defaultMf,
+        slayerBonus,
+        keyCostPerUnit: keyCostPerClear
+      });
+      const wikiFullEv = we.netEvPerUnit + rngMeterFullEv;
+      const hybridPfCph = Math.max(0, (wikiFullEv - extraFeeDrainPerSuccess(pfP)) * pfP.effectiveSPlusRunsPerHour);
+      const pureWikiPfCph = Math.max(0, wikiFullEv * wikiTable.theoreticalRates.pf);
+      wikiMath = {
+        ...we,
+        rngMeterFullEv,
+        kismetBonusEv: 0,
+        fullEvPerUnit: wikiFullEv,
+        empiricalRates: {
+          perm: permP.effectiveSPlusRunsPerHour,
+          pf: pfP.effectiveSPlusRunsPerHour,
+          chill: chillP.effectiveSPlusRunsPerHour
+        },
+        comparison: null // filled right below once community pfCph is computed
+      };
+    }
+
+    // Calibrate Community Telemetry EV per unit
     let grossEvPerUnit = pfP.effectiveSPlusRunsPerHour > 0 ? baseCph / pfP.effectiveSPlusRunsPerHour + extraFeeDrainPerSuccess(pfP) : 0;
     if (sk.isKuudra) {
       grossEvPerUnit += krakenBonusPerRun;
-    } else if (sk.isSvenT5 && svenT5WikiEv && grossEvPerUnit < svenT5WikiEv.netPerBoss * 0.5) {
-      grossEvPerUnit = svenT5WikiEv.netPerBoss;
     }
 
-    // Net EV per completed clear = gross EV - Kuudra Key Cost (only consumed on clear!) + Slayer RNG Meter marginal EV
+    // Community Net EV per clear = community gross - Kuudra Key Cost + Slayer RNG Meter marginal EV
     const evPerUnitBeforeMeter = Math.max(0, grossEvPerUnit - keyCostPerClear);
     const evPerUnit = evPerUnitBeforeMeter + rngMeterMarginalEv;
 
@@ -1727,6 +1802,12 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     const permCph = cphFor(permP);
     const pfCph = cphFor(pfP);
     const chillCph = cphFor(chillP);
+
+    if (wikiMath) {
+      const hybridPfCph = Math.max(0, (wikiMath.fullEvPerUnit - extraFeeDrainPerSuccess(pfP)) * pfP.effectiveSPlusRunsPerHour);
+      const pureWikiPfCph = Math.max(0, wikiMath.fullEvPerUnit * wikiTable.theoreticalRates.pf);
+      wikiMath.comparison = makeComparison(pfCph, hybridPfCph, pureWikiPfCph);
+    }
 
     const buildEntry = (p, cph) => ({
       label: p.label,
@@ -1754,8 +1835,8 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
 
     return {
       modelType: sk.isKuudra
-        ? `Kuudra T${kKey?.tier || ''} (Key Cost Deducted + Learning Curve + Tier-Price Guard)`
-        : `${sk.type} (${sk.isSvenT5 ? 'SkyBlock 0.28 T5 Rework · ' : ''}RNG Meter + Wipe/Learning Curve)`,
+        ? `Kuudra T${kKey?.tier || ''} (Wiki + Community · Key Deducted + Tier Guard)`
+        : `${sk.type} (${sk.isSvenT5 ? 'SkyBlock 0.28 T5 · ' : ''}0.27.3 MF + Wiki Math + RNG Meter)`,
       displayNameOverride: sk.displayNameOverride || null,
       supportsSuccessOverride: true,
       supportsLearningCurve: true,
@@ -1768,7 +1849,9 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       krakenBonusPerRun,
       rngMeter: rngMeterEval,
       rngMeterMarginalEv,
-      svenT5WikiEv,
+      rngMeterFullEv,
+      magicFind,
+      wikiMath,
       tierAdjustments,
       salvageRatio: sk.salvageRatio || 0,
       questFee: sk.questFee || 0,
@@ -1781,16 +1864,22 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
         chill: buildEntry(chillP, chillCph)
       },
       cphBreakdown: {
-        formula: `${pfP.effectiveSPlusRunsPerHour} clean ${sk.unitLabel} (${pfP.successRatePct}% clear) × ${formatCoins(evPerUnit)} net${keyCostPerClear > 0 ? ` (${formatCoins(grossEvPerUnit)} gross − ${formatCoins(keyCostPerClear)} key)` : ''} = ${formatCoins(pfCph)}/hr`,
+        formula: wikiMath
+          ? `Hybrid (${wikiMath.effectiveMf} MF): ${pfP.effectiveSPlusRunsPerHour} clean ${sk.unitLabel} × ${formatCoins(wikiMath.fullEvPerUnit)} Wiki net = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr (Comm: ${formatCoins(pfCph)}/hr)`
+          : `${pfP.effectiveSPlusRunsPerHour} clean ${sk.unitLabel} (${pfP.successRatePct}% clear) × ${formatCoins(evPerUnit)} net = ${formatCoins(pfCph)}/hr`,
         lines: [
           `Clean Cycle (${pfP.label}): ${pfP.spawnSec > 0 ? `${pfP.spawnSec}s spawn + ` : ''}${pfP.killSec}s fight + ${pfP.downSec}s downtime = ${formatSec(pfP.okSec)} (${pfP.naiveRunsPerHour}/hr if 100% clear)`,
           `Learning Curve & Wipe Drag: Experienced ${pfP.successRatePct}% clear (−${pfP.failDragPct}% drag) · New (<100 runs) starts at ~${Math.round(newCurve.successRate * 100)}% clear (+${Math.round((newCurve.timeMult - 1) * 100)}% slower)!`,
+          ...(wikiMath
+            ? [
+                `Post-0.27.3 Wiki Drop Table (${wikiMath.mfAffected ? `${wikiMath.effectiveMf} eff. MF → ${wikiMath.mfMult}× Fortune scaling on ALL drops` : 'Not MF-affected'}): ${formatCoins(wikiMath.grossEvPerUnit)} gross − ${formatCoins(wikiMath.costPerUnit)} cost = ${formatCoins(wikiMath.netEvPerUnit)} net/${wikiMath.unitName}${rngMeterFullEv > 0 ? ` (+${formatCoins(rngMeterFullEv)} full RNG Meter)` : ''}`,
+                `Dataset Comparison: Hybrid (Empirical Times × Wiki Math) = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr · Pure Wiki = ${formatCoins(wikiMath.comparison.pureWikiPfCph)}/hr · Community Telemetry = ${formatCoins(pfCph)}/hr`
+              ]
+            : []),
           ...(kKey ? [`Kuudra Key Cost Deducted (Per Clear): −${formatCoins(keyCostPerClear)}/run — ${kKey.formula}`] : []),
           ...(krakenBonusPerRun > 0 ? [`Guaranteed Kraken Shards Added: +${kKey.guaranteedKraken}× Kraken Shard @ ${formatCoins(kKey.krakenShardPrice)} = +${formatCoins(krakenBonusPerRun)}/run`] : []),
           ...(tierAdjustments.length > 0 ? tierAdjustments.map((a) => `Tier-Price Guard Applied: ${a}`) : []),
-          ...(svenT5WikiEv ? [`Sven Packmaster V (SkyBlock 0.28): 100k spawn fee, 1,500 XP, 4 Alpha Chiefs (Spectrerush if wrong chief killed) · Wiki Drop-Table EV (~220 MF): ${formatCoins(svenT5WikiEv.mfBlendedGrossPerBoss)} gross → ${formatCoins(svenT5WikiEv.netPerBoss)} net/boss`] : []),
-          ...(rngMeterEval ? [`RNG Meter (Wiki 3× Formula): Optimal target ${rngMeterEval.best.name} (${rngMeterEval.best.reqXp.toLocaleString()} XP = ${rngMeterEval.best.runsToGuarantee} bosses) → ${rngMeterEval.best.boostMult}× odds (+${formatCoins(rngMeterMarginalEv)}/boss marginal)${rngMeterEval.launchNote ? ` · Note: ${rngMeterEval.launchNote}` : ''}`] : []),
-          `Net EV per Clean ${sk.type === 'Slayer' ? 'Boss' : 'Run'}: ${formatCoins(evPerUnit)} → ${formatCoins(pfCph)}/hr (PF) · ${formatCoins(permCph)}/hr (Perm) · ${formatCoins(chillCph)}/hr (Chill)`,
+          ...(rngMeterEval ? [`RNG Meter (Wiki 3× Formula${rngMeterEval.isSlayer ? ` @ ${wikiMath?.effectiveMf ?? defaultMf} MF` : ''}): Optimal target ${rngMeterEval.best.name} (${rngMeterEval.best.reqXp.toLocaleString()} XP = ${rngMeterEval.best.runsToGuarantee} bosses) → ${rngMeterEval.best.boostMult}× odds (+${formatCoins(rngMeterFullEv)}/boss full)${rngMeterEval.launchNote ? ` · Note: ${rngMeterEval.launchNote}` : ''}`] : []),
           ...(petBonusNote ? [petBonusNote] : []),
           `Evidence: ${sk.evidence}`
         ]
@@ -1815,6 +1904,8 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       supportsSuccessOverride: false,
       unitLabel: 'M XP/hr',
       evPerUnit: pfCph,
+      magicFind,
+      wikiMath: null,
       foragingPetBonusHr: petBonusPf,
       bestPetNote: bestForPet ? `Leveling ${bestForPet.name} + EXP Share adds +${formatCoins(petBonusPf)}/hr (PF) to +${formatCoins(petBonusPerm)}/hr (Max)!` : null,
       evidence: forg.evidence,
@@ -1837,24 +1928,46 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
   }
 
   // ---------------------------------------------------------------------------
-  // 4. SHARD HUNTING (WITH POCKET BLACK HOLE SLOWDOWN AUDIT!)
+  // 4. SHARD HUNTING (WITH POCKET BLACK HOLE SLOWDOWN + OPTIONAL WIKI MF DROPS)
   // ---------------------------------------------------------------------------
   const shardMeta = classifyShardHuntingTask(task);
   if (shardMeta) {
     const isPbh = shardMeta.requiresPocketBlackHole;
-    // Pocket Black Hole slows down capture throughput unless running Python X (+50% speed) + Large/Medium PBH!
     const permMult = isPbh ? 1.15 : 1.18;
-    const pfMult = isPbh ? 0.78 : 0.94; // −22% PBH absorption drag on realistic setup vs −6% normal downtime!
-    const chillMult = isPbh ? 0.60 : 0.78; // −40% PBH drag with small PBH & no Python shard!
+    const pfMult = isPbh ? 0.78 : 0.94;
+    const chillMult = isPbh ? 0.60 : 0.78;
 
     const permCph = baseCph * permMult;
     const pfCph = baseCph * pfMult;
     const chillCph = baseCph * chillMult;
 
+    let wikiMath = null;
+    if (wikiTable) {
+      const we = evaluateWikiTable(wikiTable, priceResolver, { mf: defaultMf, slayerBonus: 0 });
+      const empMult = isPbh ? 0.78 : 0.92;
+      const empiricalRates = {
+        perm: Math.round(wikiTable.theoreticalRates.perm * 0.95),
+        pf: Math.round(wikiTable.theoreticalRates.pf * empMult),
+        chill: Math.round(wikiTable.theoreticalRates.chill * (isPbh ? 0.65 : 0.85))
+      };
+      const hybridPfCph = we.netEvPerUnit * empiricalRates.pf;
+      const pureWikiPfCph = we.netEvPerUnit * wikiTable.theoreticalRates.pf;
+      wikiMath = {
+        ...we,
+        rngMeterFullEv: 0,
+        kismetBonusEv: 0,
+        fullEvPerUnit: we.netEvPerUnit,
+        empiricalRates,
+        comparison: makeComparison(pfCph, hybridPfCph, pureWikiPfCph)
+      };
+    }
+
     return {
       modelType: isPbh ? 'Shard Hunting (Pocket Black Hole · Slowdown Adjusted)' : `Shard Hunting (${shardMeta.toolLabel})`,
       supportsSuccessOverride: false,
       shardHunting: shardMeta,
+      magicFind: wikiMath ? { ...magicFind, affected: true, note: 'Mob drops (Sorrow/Plasma/Volta) scale with 0.27.3 Magic Find; Shard capture rate scales with Hunter Fortune.' } : magicFind,
+      wikiMath,
       unitLabel: isPbh ? 'PBH eff.' : 'eff. hr',
       evPerUnit: pfCph,
       evidence: shardMeta.note,
@@ -1865,14 +1978,19 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
         chill: { label: isPbh ? 'Small PBH / No Python (−40% slow)' : 'Budget / Low HF', ratePerHour: chillMult, cycleSec: 3600, cycleLabel: isPbh ? '−40% PBH slow' : '78% rate', successRatePct: 100, failDragPct: isPbh ? 40 : 0, coinsPerHour: chillCph, formula: `${Math.round(chillMult * 100)}% eff. rate = ${formatCoins(chillCph)}/hr` }
       },
       cphBreakdown: {
-        formula: `${formatCoins(baseCph)}/hr raw × ${Math.round(pfMult * 100)}% (${isPbh ? 'Pocket Black Hole slowdown' : shardMeta.shortBadge}) = ${formatCoins(pfCph)}/hr`,
+        formula: wikiMath
+          ? `Hybrid (${wikiMath.effectiveMf} MF): ${wikiMath.empiricalRates.pf} ${wikiMath.unitLabel} × ${formatCoins(wikiMath.netEvPerUnit)} = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr (Comm: ${formatCoins(pfCph)}/hr)`
+          : `${formatCoins(baseCph)}/hr raw × ${Math.round(pfMult * 100)}% (${isPbh ? 'Pocket Black Hole slowdown' : shardMeta.shortBadge}) = ${formatCoins(pfCph)}/hr`,
         lines: [
           `Capture Mechanic: ${shardMeta.toolLabel} — ${isPbh ? 'REQUIRES POCKET BLACK HOLE (Slows Kills/Hr!)' : 'NO Pocket Black Hole Required'}`,
           `Raw Community Rate (Smoothed BZ Shards): ${formatCoins(baseCph)}/hr (${task.contributors || 0} players · ${(task.communityTrackedHours || 0).toFixed(1)}h)`,
+          ...(wikiMath
+            ? [`0.27.3 Wiki Drop Table (${wikiMath.effectiveMf} MF): Hybrid = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr · Pure Wiki = ${formatCoins(wikiMath.comparison.pureWikiPfCph)}/hr · Community = ${formatCoins(pfCph)}/hr`]
+            : []),
           isPbh
             ? `Pocket Black Hole Speed Penalty: Huntaxe weaken (2–3 hits) + Black Hole absorb ticks reduce realistic rate by −22% (Medium PBH) and −40% (Small PBH / no Python). Max Python X (+50% PBH speed) + King Cobra X (+10% BH HF) to recover!`
             : `Capture Uptime: 94% realistic uptime (no PBH absorb bottleneck; scales directly with Hunter Fortune 115+ & David Cloak).`,
-          `Adjusted Coins/Hr: ${formatCoins(pfCph)}/hr (Realistic) · ${formatCoins(permCph)}/hr (Maxed) · ${formatCoins(chillCph)}/hr (Budget)`
+          `Adjusted Coins/Hr (Community): ${formatCoins(pfCph)}/hr (Realistic) · ${formatCoins(permCph)}/hr (Maxed) · ${formatCoins(chillCph)}/hr (Budget)`
         ]
       }
     };
@@ -1900,11 +2018,33 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     ? `Passive Pet Leveling Synergy: ~${setupFactor.xpHr}M ${setupFactor.skill} XP/hr leveling ${recPet.name} adds ~+${formatCoins(setupFactor.xpHr * recPet.safeCoinsPerMillionXp)}/hr extra`
     : null;
 
+  let wikiMath = null;
+  if (wikiTable) {
+    const we = evaluateWikiTable(wikiTable, priceResolver, { mf: defaultMf, slayerBonus: 0 });
+    const empiricalRates = {
+      perm: Number((wikiTable.theoreticalRates.perm * 0.96).toFixed(1)),
+      pf: Number((wikiTable.theoreticalRates.pf * setupFactor.uptime).toFixed(1)),
+      chill: Number((wikiTable.theoreticalRates.chill * 0.88).toFixed(1))
+    };
+    const hybridPfCph = we.netEvPerUnit * empiricalRates.pf;
+    const pureWikiPfCph = we.netEvPerUnit * wikiTable.theoreticalRates.pf;
+    wikiMath = {
+      ...we,
+      rngMeterFullEv: 0,
+      kismetBonusEv: 0,
+      fullEvPerUnit: we.netEvPerUnit,
+      empiricalRates,
+      comparison: makeComparison(pfCph, hybridPfCph, pureWikiPfCph)
+    };
+  }
+
   return {
-    modelType: `${cat} (Telemetry + Session Overhead)`,
+    modelType: wikiMath ? `${cat} (0.27.3 Wiki Math + Community Telemetry)` : `${cat} (Telemetry + Session Overhead)`,
     supportsSuccessOverride: false,
-    unitLabel: 'eff. hr',
+    unitLabel: wikiMath ? wikiMath.unitLabel : 'eff. hr',
     evPerUnit: baseCph,
+    magicFind,
+    wikiMath,
     petBonusNote,
     evidence: `${task.contributors || 0} opted-in players across ${(task.communityTrackedHours || 0).toFixed(1)}h (SkyCofl live telemetry re-priced with smoothed BZ prices)`,
     sampleNote: setupFactor.note,
@@ -1914,12 +2054,19 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       chill: { label: 'Casual / Mid Gear', ratePerHour: 0.78, cycleSec: 3600, cycleLabel: '78% rate', successRatePct: 100, failDragPct: 0, coinsPerHour: chillCph, formula: `0.78× pace × ${formatCoins(baseCph)} = ${formatCoins(chillCph)}/hr` }
     },
     cphBreakdown: {
-      formula: `Σ(Smoothed Drop Rate/Hr × Safe Price) × ${Math.round(setupFactor.uptime * 100)}% uptime = ${formatCoins(pfCph)}/hr`,
+      formula: wikiMath
+        ? `Hybrid (${wikiMath.effectiveMf} MF): ${wikiMath.empiricalRates.pf} ${wikiMath.unitLabel} × ${formatCoins(wikiMath.netEvPerUnit)} = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr (Comm: ${formatCoins(pfCph)}/hr)`
+        : `Σ(Smoothed Drop Rate/Hr × Safe Price) × ${Math.round(setupFactor.uptime * 100)}% uptime = ${formatCoins(pfCph)}/hr`,
       lines: [
         `Raw Community-Tracked Gross Rate: ${formatCoins(baseCph)}/hr (${task.contributors || 0} players · ${(task.communityTrackedHours || 0).toFixed(1)}h)`,
+        ...(wikiMath
+          ? [
+              `Post-0.27.3/0.28 Wiki Drop Table (${wikiMath.effectiveMf} MF → ${wikiMath.mfMult}× Fortune scaling): ${formatCoins(wikiMath.netEvPerUnit)}/${wikiMath.unitName} · Hybrid = ${formatCoins(wikiMath.comparison.hybridPfCph)}/hr · Pure Wiki = ${formatCoins(wikiMath.comparison.pureWikiPfCph)}/hr`
+            ]
+          : []),
         ...(topDropsSum > 0 ? [`Top Tracked Drops Value (Smoothed): ${formatCoins(topDropsSum)}/hr across ${(task.drops || []).length} drop types`] : []),
         `Real-Session Overhead Adjustment: ×${setupFactor.uptime.toFixed(2)} — ${setupFactor.note}`,
-        `Adjusted Coins / Hour: ${formatCoins(pfCph)}/hr (Realistic) · ${formatCoins(permCph)}/hr (Max Gear) · ${formatCoins(chillCph)}/hr (Casual)`,
+        `Magic Find (0.27.3): ${magicFind.note}`,
         ...(petBonusNote ? [petBonusNote] : [])
       ]
     }

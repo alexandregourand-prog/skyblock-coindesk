@@ -20,6 +20,7 @@ import { computeCompoundFlips } from './compound.js';
 import { computeEwmaHistory, orderBookVwap, safeSmoothedSellPrice, buildTierPricingAudit } from './stats.js';
 import { computeMinionsLive } from './minions.js';
 import {
+  MAGIC_FIND_CONFIG,
   loadDungeonBenchmarks,
   buildTaskEmpiricalEval,
   computeKuudraKeyCosts,
@@ -1273,7 +1274,11 @@ export class SkyBlockEngine {
 
       baseTask.empirical = empirical;
       baseTask.cphBreakdown = empirical.cphBreakdown;
-      baseTask.realisticCoinsPerHour = empirical.paces.pf.coinsPerHour;
+      baseTask.communityCoinsPerHour = empirical.paces.pf.coinsPerHour;
+      baseTask.realisticCoinsPerHour =
+        empirical.wikiMath?.comparison?.hybridPfCph != null
+          ? empirical.wikiMath.comparison.hybridPfCph
+          : empirical.paces.pf.coinsPerHour;
       baseTask.coinsPerHour = baseTask.realisticCoinsPerHour;
       baseTask.playbook = buildTaskPlaybook(baseTask);
       activeTasks.push(baseTask);
@@ -1285,6 +1290,15 @@ export class SkyBlockEngine {
       ...buildPetLevelingTasks(petMarket, mayor)
     ];
     for (const ct of curatedTasks) {
+      if (ct.empirical && !ct.empirical.magicFind) {
+        ct.empirical.magicFind = {
+          affected: false,
+          isSlayer: false,
+          communityBaselineMf: MAGIC_FIND_CONFIG.communityBaselineMf,
+          note: `${ct.category} scales with Sweep / Fortune / Pet Growth (0.28 Pet Luck revamp) rather than Magic Find.`
+        };
+      }
+      ct.communityCoinsPerHour = ct.coinsPerHour;
       ct.playbook = buildTaskPlaybook(ct);
       activeTasks.push(ct);
     }
@@ -1683,6 +1697,7 @@ export class SkyBlockEngine {
         tierAnomaliesCount: tierAudit.anomalies.length,
         nextAhUpdateIso: this.raw.coflNextAhUpdate,
         activeTasksCount: activeTasks.length,
+        wikiModeledCount: activeTasks.filter((x) => x.empirical?.wikiMath?.hasWikiTable).length,
         minionsCount: minions.length,
         firesalesCount: this.raw.firesales.length
       },
@@ -1693,6 +1708,7 @@ export class SkyBlockEngine {
       bestSkymart,
       skymartItems: skymartItems.slice(0, 20),
       dungeonBenchmarks: this.dungeonBenchmarks,
+      magicFindConfig: MAGIC_FIND_CONFIG,
       kuudraKeys,
       kismetPrice,
       petMarket: {

@@ -34,6 +34,10 @@ const state = {
     beaconV: false
   },
   paceMode: 'pf', // 'perm' | 'pf' | 'chill'
+  datasetMode: 'hybrid', // 'hybrid' | 'wiki' | 'community'
+  magicFind: 175, // 0..500 (SkyBlock 0.27.3 hard cap = 500)
+  includeSlayerMfBonus: true, // +10 Slayer-specific MF at Slayer Lv.9
+  wikiTablesOnly: false, // Filter Active Methods to tasks with verified Wiki drop tables
   experienceLevel: 'experienced', // 'new' | 'intermediate' | 'experienced' | 'veteran'
   customSuccessRate: null, // null = empirical learning-curve auto, or number 0.40..1.00
   includeRngMeter: true,
@@ -474,7 +478,7 @@ const TAB_HEADERS = {
   compound: ['Multi-Step Compound Recipes & Root-to-Final Processes', 'Solves 3,195 NEU + Anvil recipes with Empirical Bayes anti-outlier smoothing. Toggle Optimal Hybrid Path vs Full Process from Root Ingredients in any drawer.'],
   'kat-bits': ['Kat Pet Rarity Upgrades & Bits Shop Optimizer', 'Statistically smoothed Kat pet upgrade spreads and Booster Cookie → Bits → Coins returns across all SkyHanni Fame Ranks.'],
   specialty: ['Attribute Shard Fusions, Book Combines & Garden Copper', 'Smoothed live Fusion Machine shard flips, Enchanted Book combines, and Greenhouse Copper SkyMart conversion values.'],
-  gameplay: ['Active Money-Making Methods — Empirical Runtimes & Profile Benchmarks', 'Re-evaluated using sampled >20-completion endgame profiles (Tukey IQR cleaned) and 2025/2026 Slayer/Kuudra timing logs. Switch Party/Pace mode to inspect real Coins/Hr math.'],
+  gameplay: ['Active Money-Making Methods — Dual-Dataset & 0.27.3 Magic Find Engine', 'Compare Hybrid (Empirical Kill/Clear Times × Wiki Drop Tables), Pure Wiki Math, and Community Telemetry side-by-side with live SkyBlock 0.27.3 Magic Find (0–500 cap), 0.28 Pet Growth, RNG Meter, and Kismet math.'],
   minions: ['Updated Passive Minions (54 Minions · Transparent Coins/Day Math)', 'Post-Jan 2025 Corrupt Soil nerf (1c frag / 10c Sulphur), Berberis Fuel Injector, Diamond Spreading, and consumable fuel upkeep — all recalculated live with step-by-step $/day formulas.'],
   movers: ['Market Movers & Live Ended Auction House Tape', 'Fast-moving items (Now vs Recent & 30d trends) alongside live realized Hypixel Auction House sales.'],
   sources: ['SkyBlock Economic Databases, APIs & Tracker Directory', 'Live-verified catalog of 28 Hypixel SkyBlock economic APIs, repositories, trackers, calculators, and wikis with live latency checks.']
@@ -588,9 +592,33 @@ function renderSubTabs() {
     const db = s?.dungeonBenchmarks;
     const csr = state.customSuccessRate;
     const curCat = state.subTab.gameplay;
+    const mfPresets = [95, 175, 255, 350, 500];
+    const curMf = Math.max(0, Math.min(500, Math.round(Number(state.magicFind) || 0)));
+    const presetVal = mfPresets.includes(curMf) ? String(curMf) : 'custom';
+    const wikiCount = s?.meta?.wikiModeledCount || (s?.activeTasks || []).filter((t) => t.empirical?.wikiMath).length;
     ctx.classList.remove('hidden');
     ctx.innerHTML = `
-      <div class="context-controls" style="width:100%; flex-wrap:wrap;">
+      <div class="context-controls" style="width:100%; flex-wrap:wrap; row-gap:8px;">
+        <label class="inline-control" title="Switch between Hybrid (Empirical kill/clear speeds × Wiki drop tables), Pure Wiki Math (theoretical clean rates), and Community Telemetry (SkyCofl observed drops)">
+          <span>Dataset</span>
+          <select id="dataset-mode" class="select-sm">
+            <option value="hybrid" ${state.datasetMode === 'hybrid' ? 'selected' : ''}>Hybrid (Empirical × Wiki Math)</option>
+            <option value="wiki" ${state.datasetMode === 'wiki' ? 'selected' : ''}>Pure Wiki Math (Theoretical)</option>
+            <option value="community" ${state.datasetMode === 'community' ? 'selected' : ''}>Community Telemetry (SkyCofl)</option>
+          </select>
+        </label>
+        <label class="inline-control" title="SkyBlock 0.27.3 Magic Find Rework: Fortune-style universal scaling across ALL mob/slayer/fishing drops, hard cap 500 MF (6.00×). Does NOT affect Dungeon/Kuudra chests or 0.28 Slayer Fragments.">
+          <span>0.27.3 MF</span>
+          <select id="mf-preset" class="select-sm">
+            <option value="95" ${presetVal === '95' ? 'selected' : ''}>95 · Early (1.95×)</option>
+            <option value="175" ${presetVal === '175' ? 'selected' : ''}>175 · Mid-Late (2.75×)</option>
+            <option value="255" ${presetVal === '255' ? 'selected' : ''}>255 · Endgame (3.55×)</option>
+            <option value="350" ${presetVal === '350' ? 'selected' : ''}>350 · Hypermax (4.50×)</option>
+            <option value="500" ${presetVal === '500' ? 'selected' : ''}>500 · Hard Cap (6.00×)</option>
+            <option value="custom" ${presetVal === 'custom' ? 'selected' : ''}>Custom</option>
+          </select>
+          <input type="number" id="mf-input" class="mf-input-sm" min="0" max="500" step="5" value="${curMf}" aria-label="Magic Find value (0 to 500)" />
+        </label>
         <label class="inline-control">
           <span>Party / Pace</span>
           <select id="pace-select" class="select-sm">
@@ -620,13 +648,21 @@ function renderSubTabs() {
             <option value="0.45" ${csr === 0.45 ? 'selected' : ''}>45% (Heavy Learning)</option>
           </select>
         </label>
-        <label class="checkbox-control" title="Include Wiki RNG Meter 3× weight boost (optimal floor/slayer target)">
+        <label class="checkbox-control" title="SkyBlock 0.27.3 Slayer-specific Magic Find bonus (+1 per Lv 1–8, +2 at Lv 9 = +10 MF on Overworld Slayers)">
+          <input type="checkbox" id="chk-slayer-mf" ${state.includeSlayerMfBonus ? 'checked' : ''} />
+          <span>+10 Slayer MF</span>
+        </label>
+        <label class="checkbox-control" title="Include Wiki RNG Meter 3× weight boost (optimal floor/slayer target; MF-scaled for Slayers)">
           <input type="checkbox" id="chk-rng-meter" ${state.includeRngMeter ? 'checked' : ''} />
           <span>Wiki RNG Meter</span>
         </label>
         <label class="checkbox-control" title="Include Kismet Feather reroll EV on profitable (+EV) Dungeon floors">
           <input type="checkbox" id="chk-kismet" ${state.includeKismet ? 'checked' : ''} />
           <span>Kismet (+EV)</span>
+        </label>
+        <label class="checkbox-control" title="Filter table to Active Methods that have complete Post-0.27.3/0.28 Wiki mathematical drop tables">
+          <input type="checkbox" id="chk-wiki-only" ${state.wikiTablesOnly ? 'checked' : ''} />
+          <span>Wiki Tables Only</span>
         </label>
         ${
           curCat === 'Foraging' || curCat === 'ALL'
@@ -651,11 +687,50 @@ function renderSubTabs() {
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
         ${db?.paulEzPzActive ? '<span class="badge badge-green">Paul EZPZ +10 Score (Fail Rates Halved!)</span>' : ''}
+        <span id="mf-status-badge" class="badge badge-gold">0.27.3 MF: ${curMf}/500 (${(1 + curMf / 100).toFixed(2)}×${state.includeSlayerMfBonus ? ' · +10 Slayer' : ''})</span>
+        <span class="badge badge-blue">${wikiCount} Wiki Math Tables</span>
         <span class="badge badge-gold">Kismet: ${fmtCoins(s?.kismetPrice || 1500000)}</span>
         <span class="badge badge-muted">Kuudra T5 Key: ${fmtCoins(s?.kuudraKeys?.['kuudra-t5']?.totalKeyCost || 3170000)}</span>
-        <span class="badge badge-blue">${db?.profilesFetched || 0} Endgame Profiles (&gt;20 Comps)</span>
+        <span class="badge badge-muted">${db?.profilesFetched || 0} Endgame Profiles (&gt;20 Comps)</span>
       </div>
     `;
+    const syncMfBadge = () => {
+      const b = $('mf-status-badge');
+      if (b) {
+        const v = Math.max(0, Math.min(500, Math.round(Number(state.magicFind) || 0)));
+        b.textContent = `0.27.3 MF: ${v}/500 (${(1 + v / 100).toFixed(2)}×${state.includeSlayerMfBonus ? ' · +10 Slayer' : ''})`;
+      }
+    };
+    $('dataset-mode').addEventListener('change', (e) => {
+      state.datasetMode = e.target.value;
+      renderView();
+    });
+    $('mf-preset').addEventListener('change', (e) => {
+      if (e.target.value !== 'custom') {
+        state.magicFind = Number(e.target.value);
+        $('mf-input').value = String(state.magicFind);
+        syncMfBadge();
+        renderView();
+      }
+    });
+    $('mf-input').addEventListener('input', (e) => {
+      const raw = Number(e.target.value);
+      if (!Number.isFinite(raw)) return;
+      const clamped = Math.max(0, Math.min(500, Math.round(raw)));
+      state.magicFind = clamped;
+      $('mf-preset').value = mfPresets.includes(clamped) ? String(clamped) : 'custom';
+      syncMfBadge();
+      renderView();
+    });
+    $('chk-slayer-mf').addEventListener('change', (e) => {
+      state.includeSlayerMfBonus = e.target.checked;
+      syncMfBadge();
+      renderView();
+    });
+    $('chk-wiki-only').addEventListener('change', (e) => {
+      state.wikiTablesOnly = e.target.checked;
+      renderView();
+    });
     $('pace-select').addEventListener('change', (e) => { state.paceMode = e.target.value; renderView(); });
     $('exp-select').addEventListener('change', (e) => { state.experienceLevel = e.target.value; renderView(); });
     $('splus-select').addEventListener('change', (e) => { state.customSuccessRate = e.target.value === 'auto' ? null : Number(e.target.value); renderView(); });
@@ -827,7 +902,7 @@ function renderView() {
   const [rawTitle, subtitle] = TAB_HEADERS[state.activeTab] || TAB_HEADERS.radar;
   const title =
     state.activeTab === 'gameplay'
-      ? `Active Methods (${s.activeTasks.length} Tasks · Empirical Runtimes & Profile Benchmarks)`
+      ? `Active Methods (${s.activeTasks.length} Tasks · Dual-Dataset & 0.27.3 MF)`
       : rawTitle;
   $('page-title').textContent = title;
   $('page-subtitle').textContent = subtitle;
@@ -1801,58 +1876,216 @@ function applyLearningCurveClient(baseRate, learn, expKey) {
   return { p, timeMult: rawT / refT };
 }
 
-function recalcWithSuccessOverride(t, pObj, overrideP) {
-  if (!pObj) return { cph: t.coinsPerHour, rate: 0, sPct: 100, dragPct: 0, cycleLabel: '—' };
+function calcRngMeterClient(rawBaseProb, requiredXp, xpPerRun, mfMult = 1) {
+  const rawP0 = Math.max(1e-6, Math.min(0.99, Number(rawBaseProb) || 0.001));
+  const m = Math.max(1, Number(mfMult) || 1);
+  const p0 = Math.min(0.99, rawP0 * m);
+  const effXp = Math.max(1, Number(xpPerRun) || 300);
+  const N = Math.max(1, Math.min(100000, Math.ceil(requiredXp / effXp)));
+  let surv = 1;
+  let expectedRuns = 0;
+  for (let k = 0; k < N; k++) {
+    expectedRuns += surv;
+    const pk = k === N - 1 ? 1 : Math.min(1, p0 * (1 + (2 * k) / N));
+    surv *= 1 - pk;
+    if (surv < 1e-12) break;
+  }
+  const effProb = expectedRuns > 0 ? 1 / expectedRuns : p0;
+  return {
+    runsToGuarantee: N,
+    expectedRunsNoMeter: Number((1 / p0).toFixed(1)),
+    expectedRunsWithMeter: Number(expectedRuns.toFixed(1)),
+    baseProb: p0,
+    effProb,
+    deltaProb: Math.max(0, effProb - p0),
+    boostMult: Number((effProb / p0).toFixed(2))
+  };
+}
+
+function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode) {
   const emp = t.empirical;
+  const wm = emp?.wikiMath || null;
+  const mfInfo = emp?.magicFind || {};
+  const isSlayer = Boolean(wm?.isSlayer || emp?.rngMeter?.isSlayer || t.category === 'Slayer');
+  const slayerBonus = isSlayer && state.includeSlayerMfBonus ? (wm?.slayerBonusMf || mfInfo.slayerBonusMf || 10) : 0;
+  const userMf = Math.max(0, Math.min(500, Math.round(Number(state.magicFind) || 0)));
+  const effMf = Math.min(500, userMf + slayerBonus);
+  const mfMult = 1 + effMf / 100;
+  const isMfAffected = Boolean(wm ? wm.mfAffected : mfInfo.affected);
+  const hasPartialMf = Boolean(wm && !wm.mfAffected && wm.mfScalableBaseEv > 0);
+
+  if (!pObj) {
+    return {
+      cph: t.coinsPerHour,
+      communityCph: t.coinsPerHour,
+      hybridCph: null,
+      pureWikiCph: null,
+      activeDatasetUsed: 'community',
+      hasWiki: false,
+      effMf,
+      slayerBonus,
+      mfMult,
+      isMfAffected,
+      hasPartialMf,
+      rate: 0,
+      sPct: 100,
+      dragPct: 0,
+      cycleLabel: '—',
+      cycleText: '—'
+    };
+  }
+
   const useMeter = state.includeRngMeter;
   const useKismet = state.includeKismet;
   const addForagingPets = state.includeForagingPets && t.category === 'Foraging' && emp?.foragingPetBonusHr > 0;
 
-  if (!emp?.supportsSuccessOverride) {
-    let cph = pObj.coinsPerHour;
-    if (addForagingPets) cph += emp.foragingPetBonusHr;
-    return {
-      cph,
-      rate: pObj.ratePerHour,
-      sPct: pObj.successRatePct ?? 100,
-      dragPct: pObj.failDragPct ?? 0,
-      cycleLabel: pObj.cycleLabel
-    };
+  let baseCommCph = pObj.coinsPerHour;
+  let rate = pObj.ratePerHour;
+  let sPct = pObj.successRatePct ?? 100;
+  let dragPct = pObj.failDragPct ?? 0;
+  let cycleLabel = pObj.cycleLabel || '—';
+  let effSPlus = pObj.ratePerHour || 0;
+  let rewardEq = pObj.rewardEqRatePerHour || pObj.ratePerHour || 0;
+  let feeDrain = 0;
+  let commEv = emp?.evPerUnit || 0;
+
+  if (emp?.supportsSuccessOverride) {
+    if (!useMeter && emp.rngMeterMarginalEv > 0) commEv = Math.max(0, commEv - emp.rngMeterMarginalEv);
+    if (!useKismet && emp.kismetBonusEv > 0) commEv = Math.max(0, commEv - emp.kismetBonusEv);
+
+    let p = pObj.successRate ?? 1;
+    let timeMult = 1;
+    if (overrideP != null) {
+      p = Math.max(0.1, Math.min(1, overrideP));
+    } else if (emp.supportsLearningCurve && emp.learn) {
+      const lc = applyLearningCurveClient(p, emp.learn, state.experienceLevel);
+      p = lc.p;
+      timeMult = lc.timeMult;
+    }
+
+    const tOk = (pObj.cycleSec || 180) * timeMult;
+    const tFail = (pObj.failCycleSec || tOk) * timeMult;
+    const salv = emp.salvageRatio || 0;
+    const expT = p * tOk + (1 - p) * tFail;
+    effSPlus = (3600 * p) / expT;
+    rewardEq = (3600 * (p + (1 - p) * salv)) / expT;
+    const naive = 3600 / (pObj.cycleSec || 180);
+    dragPct = Number(Math.max(0, (1 - rewardEq / naive) * 100).toFixed(1));
+    feeDrain = emp.questFee > 0 ? emp.questFee * ((1 - p) / p) : 0;
+    baseCommCph = emp.questFee > 0 ? Math.max(0, (commEv - feeDrain) * effSPlus) : Math.max(0, commEv * rewardEq);
+    rate = Number(effSPlus.toFixed(2));
+    sPct = Math.round(p * 100);
+    cycleLabel = fmtSec(tOk);
+  } else if (addForagingPets) {
+    baseCommCph += emp.foragingPetBonusHr;
   }
 
-  // Adjust EV per unit based on RNG Meter & Kismet toggles
-  let ev = emp.evPerUnit || 0;
-  if (!useMeter && emp.rngMeterMarginalEv > 0) ev = Math.max(0, ev - emp.rngMeterMarginalEv);
-  if (!useKismet && emp.kismetBonusEv > 0) ev = Math.max(0, ev - emp.kismetBonusEv);
+  // Apply relative post-0.27.3 Magic Find adjustment to Community Telemetry on MF-affected tasks
+  const commRefMf = Math.min(500, 175 + (isSlayer ? 10 : 0));
+  const commMfRatio = mfInfo.affected ? (1 + effMf / 100) / (1 + commRefMf / 100) : 1;
+  const communityCph = Math.max(0, baseCommCph * commMfRatio);
 
-  // Determine success probability & cycle-time multiplier from override OR exponential learning curve
-  let p = pObj.successRate ?? 1;
-  let timeMult = 1;
-  if (overrideP != null) {
-    p = Math.max(0.1, Math.min(1, overrideP));
-  } else if (emp.supportsLearningCurve && emp.learn) {
-    const lc = applyLearningCurveClient(p, emp.learn, state.experienceLevel);
-    p = lc.p;
-    timeMult = lc.timeMult;
+  // Evaluate Post-0.27.3 / 0.28 Wiki Drop Table live at current MF, RNG Meter & Kismet
+  let hybridCph = null;
+  let pureWikiCph = null;
+  let wikiGrossEv = 0;
+  let wikiNetEv = 0;
+  let wikiFullEv = 0;
+  let liveMeterFullEv = 0;
+  let liveMeterBoost = null;
+  let liveKismetEv = 0;
+  let hybridRate = rate;
+  let theoRate = rate;
+
+  if (wm) {
+    wikiGrossEv = (wm.fixedEv || 0) + (wm.mfScalableBaseEv || 0) * mfMult;
+    wikiNetEv = Math.max(0, wikiGrossEv - (wm.costPerUnit || 0));
+
+    if (useMeter && emp?.rngMeter?.best) {
+      const best = emp.rngMeter.best;
+      if (emp.rngMeter.isSlayer) {
+        liveMeterBoost = calcRngMeterClient(best.rawBaseProb || best.baseProb, best.reqXp, emp.rngMeter.xpPerRun, mfMult);
+        liveMeterFullEv = liveMeterBoost.deltaProb * best.netProfit;
+      } else {
+        liveMeterFullEv = emp.rngMeterFullEv || best.fullMeterEvPerRun || 0;
+      }
+    }
+    liveKismetEv = useKismet ? (wm.kismetBonusEv || emp?.kismetBonusEv || 0) : 0;
+    wikiFullEv = wikiNetEv + liveMeterFullEv + liveKismetEv;
+    theoRate = wm.theoreticalRates?.[paceKey] ?? wm.theoreticalRates?.pf ?? 1;
+
+    if (emp?.supportsSuccessOverride) {
+      hybridRate = Number((emp.questFee > 0 ? effSPlus : rewardEq).toFixed(2));
+      hybridCph = emp.questFee > 0 ? Math.max(0, (wikiFullEv - feeDrain) * effSPlus) : Math.max(0, wikiFullEv * rewardEq);
+    } else {
+      hybridRate = wm.empiricalRates?.[paceKey] ?? wm.empiricalRates?.pf ?? theoRate;
+      hybridCph = Math.max(0, wikiFullEv * hybridRate);
+    }
+    pureWikiCph = Math.max(0, wikiFullEv * theoRate);
   }
 
-  const tOk = (pObj.cycleSec || 180) * timeMult;
-  const tFail = (pObj.failCycleSec || tOk) * timeMult;
-  const salv = emp.salvageRatio || 0;
-  const expT = p * tOk + (1 - p) * tFail;
-  const effSPlus = (3600 * p) / expT;
-  const rewardEq = (3600 * (p + (1 - p) * salv)) / expT;
-  const naive = 3600 / (pObj.cycleSec || 180);
-  const dragPct = Math.max(0, (1 - rewardEq / naive) * 100);
-  const feeDrain = emp.questFee > 0 ? emp.questFee * ((1 - p) / p) : 0;
-  const cph = emp.questFee > 0 ? Math.max(0, (ev - feeDrain) * effSPlus) : Math.max(0, ev * rewardEq);
+  const hasWiki = Boolean(wm);
+  const activeDatasetUsed =
+    state.datasetMode === 'hybrid' && hasWiki
+      ? 'hybrid'
+      : state.datasetMode === 'wiki' && hasWiki
+      ? 'wiki'
+      : 'community';
+
+  const cph =
+    activeDatasetUsed === 'hybrid'
+      ? hybridCph
+      : activeDatasetUsed === 'wiki'
+      ? pureWikiCph
+      : communityCph;
+
+  const deltaHybridVsCommPct =
+    hasWiki && communityCph > 100000 ? Number((((hybridCph - communityCph) / communityCph) * 100).toFixed(1)) : null;
+
+  let cycleText = cycleLabel;
+  if (emp?.supportsSuccessOverride) {
+    cycleText =
+      activeDatasetUsed === 'wiki'
+        ? `Theo · ${theoRate} ${wm.unitLabel} · 100% ok`
+        : `${cycleLabel} · ${rate} ${emp.unitLabel} · ${sPct}% ok`;
+  } else if (hasWiki) {
+    cycleText =
+      activeDatasetUsed === 'wiki'
+        ? `Theo · ${theoRate} ${wm.unitLabel}`
+        : activeDatasetUsed === 'hybrid'
+        ? `Emp · ${hybridRate} ${wm.unitLabel}`
+        : cycleLabel;
+  }
+
   return {
     cph,
-    evPerUnit: ev,
-    rate: Number(effSPlus.toFixed(2)),
-    sPct: Math.round(p * 100),
-    dragPct: Number(dragPct.toFixed(1)),
-    cycleLabel: fmtSec(tOk)
+    communityCph,
+    hybridCph,
+    pureWikiCph,
+    activeDatasetUsed,
+    hasWiki,
+    deltaHybridVsCommPct,
+    effMf,
+    slayerBonus,
+    mfMult,
+    isMfAffected,
+    hasPartialMf,
+    evPerUnit: activeDatasetUsed === 'community' ? commEv : wikiFullEv,
+    commEv,
+    wikiGrossEv,
+    wikiNetEv,
+    wikiFullEv,
+    liveMeterFullEv,
+    liveMeterBoost,
+    liveKismetEv,
+    feeDrain,
+    rate: activeDatasetUsed === 'wiki' ? theoRate : activeDatasetUsed === 'hybrid' ? hybridRate : rate,
+    hybridRate,
+    theoRate,
+    sPct: activeDatasetUsed === 'wiki' ? 100 : sPct,
+    dragPct: activeDatasetUsed === 'wiki' ? 0 : dragPct,
+    cycleLabel,
+    cycleText
   };
 }
 
@@ -1862,7 +2095,10 @@ function renderGameplay(s, el) {
   const paceLabel = pace === 'perm' ? 'Perm / Endgame' : pace === 'chill' ? 'Chill / Budget' : 'Realistic / PF';
   const expLabels = { new: 'New (<100)', intermediate: 'Dev (100–500)', experienced: 'Exp (500–2k)', veteran: 'Vet (2k+)' };
   const expLabel = expLabels[state.experienceLevel] || 'Exp (500–2k)';
+  const dsLabels = { hybrid: 'Hybrid', wiki: 'Wiki Math', community: 'Community' };
+  const dsLabel = dsLabels[state.datasetMode] || 'Hybrid';
   const ovP = state.customSuccessRate;
+  const curMf = Math.max(0, Math.min(500, Math.round(Number(state.magicFind) || 0)));
 
   // Category-Specific Intelligence Strips
   let stripHtml = '';
@@ -1872,10 +2108,24 @@ function renderGameplay(s, el) {
     const order = ['F5', 'F6', 'F7', 'M3', 'M4', 'M5', 'M6', 'M7'];
     const bySlug = new Map((s.activeTasks || []).map((t) => [t.slug.toUpperCase(), t]));
     stripHtml = `
+      ${
+        cat === 'ALL'
+          ? `<div style="padding:8px 16px; border-bottom:1px solid var(--border); background:var(--bg-surface); font-size:12px; color:var(--text-secondary); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+               <span><strong>Active Dataset: ${esc(dsLabel)}</strong> · ${
+                 state.datasetMode === 'hybrid'
+                   ? 'Empirical kill/clear speeds &amp; fail rates × Post-0.27.3/0.28 Wiki Drop Tables'
+                   : state.datasetMode === 'wiki'
+                   ? 'Clean theoretical benchmark speeds × Post-0.27.3/0.28 Wiki Drop Tables (zero PF fail drag)'
+                   : 'SkyCofl community-tracked drop rates re-priced live (with relative 0.27.3 MF scaling)'
+               }</span>
+               <span class="mono val-muted">0.27.3 MF: <strong class="val-gold">${curMf}/500</strong> (${(1 + curMf / 100).toFixed(2)}× Fortune · Slayers ${state.includeSlayerMfBonus ? '+10 MF' : '+0'})</span>
+             </div>`
+          : ''
+      }
       <div class="bench-strip">
         <div class="bench-head">
           <span class="bench-title">Catacombs Benchmarks (&gt;${db.minCompletionsFilter || 20} Comps · Learning Curve + Shards + Wiki RNG Meter + Kismet)</span>
-          <span class="bench-sub">Exp: <strong class="val-gold">${expLabel}</strong> · Pace: <strong class="val-gold">${paceLabel}</strong> · Kismet: <strong class="val-gold">${fmtCoins(s.kismetPrice || 1500000)}</strong></span>
+          <span class="bench-sub">Exp: <strong class="val-gold">${expLabel}</strong> · Pace: <strong class="val-gold">${paceLabel}</strong> · Kismet: <strong class="val-gold">${fmtCoins(s.kismetPrice || 1500000)}</strong> · <span class="val-muted">Chests NOT MF-affected</span></span>
         </div>
         <div class="bench-grid">
           ${order
@@ -1912,13 +2162,38 @@ function renderGameplay(s, el) {
         </div>
       </div>
     `;
+  } else if (cat === 'Slayer') {
+    const slMf = Math.min(500, curMf + (state.includeSlayerMfBonus ? 10 : 0));
+    stripHtml = `
+      <div class="bench-strip">
+        <div class="bench-head">
+          <span class="bench-title">SkyBlock 0.27.3 Magic Find Rework &amp; 0.28 Overworld Slayers (Incl. Sven T5)</span>
+          <span class="bench-sub">Effective Slayer MF: <strong class="val-gold">${slMf}/500 (${(1 + slMf / 100).toFixed(2)}× Fortune)</strong> · Dataset: <strong class="val-gold">${esc(dsLabel)}</strong></span>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+          <strong>Post-0.27.3 Mechanics:</strong> Magic Find scales <strong>ALL</strong> unified boss drops (including 100% Boss Tokens &amp; Demonlord/Packmaster Shards) like Fortune up to the <strong>500 MF cap</strong>, with Slayer Lv.9 granting <strong>+10 Slayer MF</strong>. SkyBlock 0.28 <strong>Slayer Fragments</strong> (Packmaster Attribute) are <em>not</em> affected by MF and stay fixed in the Wiki table.
+        </div>
+      </div>
+    `;
+  } else if (cat === 'Fishing') {
+    stripHtml = `
+      <div class="bench-strip">
+        <div class="bench-head">
+          <span class="bench-title">SkyBlock 0.27.3 Magic Find &amp; 0.28 Fishing Outpost Revamp</span>
+          <span class="bench-sub">Active MF: <strong class="val-gold">${curMf}/500 (${(1 + curMf / 100).toFixed(2)}×)</strong> · Dataset: <strong class="val-gold">${esc(dsLabel)}</strong></span>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
+          <strong>Post-0.27.3 / 0.28 Rules:</strong> Lootshare uses <strong>your own Magic Find</strong>; 0.28 replaced Pet Luck with <strong>Pet Growth</strong> (wild Sea Creature pets drop as COMMON &amp; scale purely with MF); Hub Water Fishing Speed is capped at <strong>100 FS</strong> (~105 SC/hr) with new Hub Guardian &amp; Water Hydra drops.
+        </div>
+      </div>
+    `;
   } else if (cat === 'Kuudra' && s.kuudraKeys) {
     const kList = ['kuudra-t1', 'kuudra-t2', 'kuudra-t3', 'kuudra-t4', 'kuudra-t5'].map((k) => s.kuudraKeys[k]).filter(Boolean);
     stripHtml = `
       <div class="bench-strip">
         <div class="bench-head">
           <span class="bench-title">Live Kuudra Key Costs (Deducted Per Clear) &amp; Learning Curve (${expLabel})</span>
-          <span class="bench-sub">Cheaper Emissary Faction: <strong class="val-gold">${esc(kList[0]?.cheaperFaction || 'Mage')}</strong> · Tier-4→5 Lv.IV Book Distortion Guard Active</span>
+          <span class="bench-sub">Cheaper Emissary Faction: <strong class="val-gold">${esc(kList[0]?.cheaperFaction || 'Mage')}</strong> · Paid/Free Chests NOT MF-Affected · Tier Guard Active</span>
         </div>
         <div class="bench-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));">
           ${kList
@@ -1956,7 +2231,7 @@ function renderGameplay(s, el) {
       <div class="bench-strip">
         <div class="bench-head">
           <span class="bench-title">2026 Foraging Meta (Galatea Fig/Mangrove + Torrhus Canyon Helix + Contests)</span>
-          <span class="bench-sub">Logs/Gifts/Coupons scale with HOTF 7–8 Sweep (max 1400) &amp; Fortune (max 2076)</span>
+          <span class="bench-sub">Logs/Gifts/Coupons scale with HOTF 7–8 Sweep (max 1400) &amp; Fortune (max 2076) · Not MF-affected</span>
         </div>
         <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
           <strong>YouTuber / ForagingStats Insight:</strong> Raw Fig/Mangrove/Helix drops earn ~18–34M/hr on maxed setups, while stacking <strong>12–15M Foraging XP/hr</strong> into EXP Share pets${bp ? ` (top live: <strong class="val-gold">${esc(bp.name)} @ ${fmtCoins(bp.safeCoinsPerMillionXp)}/1M XP</strong>)` : ''} adds another <strong>+20–35M/hr</strong>! Toggle <em>"+ Foraging Pet Lvl"</em> above to compare.
@@ -1967,7 +2242,7 @@ function renderGameplay(s, el) {
     stripHtml = `
       <div class="bench-strip">
         <div class="bench-head">
-          <span class="bench-title">Live Pet Leveling Market (SkyHelperBot Lv.1/100 → Max BIN Spreads After AH Tax)</span>
+          <span class="bench-title">Live Pet Leveling Market (SkyHelperBot Lv.1/100 → Max BIN Spreads · 0.28 Pet Growth Era)</span>
           <span class="bench-sub">Grounded in 2025/2026 YouTuber XP logs (Foraging, Glacite Comms, Flares/Ghosts, M6 Giants)</span>
         </div>
         <div class="bench-grid" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr));">
@@ -1992,12 +2267,11 @@ function renderGameplay(s, el) {
   const rows = s.activeTasks
     .map((t) => {
       const pObj = t.empirical?.paces?.[pace];
-      const adj = recalcWithSuccessOverride(t, pObj, ovP);
-      const sTag = t.empirical?.supportsSuccessOverride ? ` · ${adj.sPct}% ok` : '';
-      const cycleText = pObj ? `${adj.cycleLabel} · ${adj.rate} ${t.empirical.unitLabel}${sTag}` : '—';
-      return { ...t, adjCph: adj.cph, adjMeta: adj, cycleText, activePaceObj: pObj };
+      const adj = recalcWithSuccessOverride(t, pObj, ovP, pace);
+      return { ...t, adjCph: adj.cph, adjMeta: adj, cycleText: adj.cycleText, activePaceObj: pObj };
     })
     .filter((t) => {
+      if (state.wikiTablesOnly && !t.adjMeta.hasWiki) return false;
       if (cat === 'Other') {
         if (knownCats.has(t.category)) return false;
       } else if (cat !== 'ALL' && t.category !== cat) {
@@ -2013,13 +2287,30 @@ function renderGameplay(s, el) {
     .sort((a, b) => b.adjCph - a.adjCph);
 
   if (!rows.length) {
-    el.innerHTML = `${stripHtml}<div class="empty-state">No gameplay methods match your search or category filter.</div>`;
+    el.innerHTML = `${stripHtml}<div class="empty-state">No gameplay methods match your search, category, or Wiki Tables filter.</div>`;
     return;
   }
 
   const renderMethodTags = (t) => {
     const emp = t.empirical || {};
+    const adj = t.adjMeta;
     const out = [];
+    if (adj.hasWiki) {
+      if (adj.activeDatasetUsed === 'hybrid') {
+        out.push(`<span class="badge badge-gold" style="font-size:10px;" title="Empirical kill/clear rates × Post-0.27.3/0.28 Wiki Drop Table">Hybrid</span>`);
+      } else if (adj.activeDatasetUsed === 'wiki') {
+        out.push(`<span class="badge badge-blue" style="font-size:10px;" title="Clean theoretical rates × Post-0.27.3/0.28 Wiki Drop Table">Wiki Math</span>`);
+      } else {
+        out.push(`<span class="badge badge-muted" style="font-size:10px;" title="Wiki table available — switch Dataset to Hybrid or Wiki Math to compare">Wiki Avail.</span>`);
+      }
+    } else {
+      out.push(`<span class="badge badge-muted" style="font-size:10px;" title="Community telemetry only (no discrete Wiki drop table)">Telemetry</span>`);
+    }
+    if (adj.isMfAffected) {
+      out.push(`<span class="badge badge-green" style="font-size:10px;" title="${esc(emp.magicFind?.note || 'Post-0.27.3 Magic Find Fortune scaling')}">${adj.effMf} MF · ${adj.mfMult.toFixed(2)}×</span>`);
+    } else if (adj.hasWiki && !emp.wikiMath?.mfAffected) {
+      out.push(`<span class="badge badge-muted" style="font-size:10px;" title="${esc(emp.magicFind?.note || 'Chests are not affected by Magic Find')}">No Chest MF</span>`);
+    }
     if (emp.shardHunting) {
       out.push(
         emp.shardHunting.requiresPocketBlackHole
@@ -2040,9 +2331,6 @@ function renderGameplay(s, el) {
     if (emp.tierAdjustments?.length) {
       out.push(`<span class="badge badge-gold" style="font-size:10px;" title="Illogical lower-tier book prices capped at ≤ 0.5× higher tier">Tier Guard</span>`);
     }
-    if (emp.shardEvPerRun > 0) {
-      out.push(`<span class="badge badge-blue" style="font-size:10px;">+Shards ${fmtCoins(emp.shardEvPerRun)}/r</span>`);
-    }
     if (emp.foragingPetBonusHr > 0 && !state.includeForagingPets) {
       out.push(`<span class="badge badge-green" style="font-size:10px;">+${fmtCoins(emp.foragingPetBonusHr)}/h w/ Pets</span>`);
     }
@@ -2058,19 +2346,28 @@ function renderGameplay(s, el) {
             <th>#</th>
             <th>Method &amp; Mechanics</th>
             <th>Category</th>
-            <th class="num">${paceLabel} Coins/Hr</th>
+            <th class="num">Coins/Hr (${dsLabel})</th>
             <th class="num">Eff. Rate &amp; Clear %</th>
             <th>Math</th>
           </tr>
         </thead>
         <tbody>
           ${rows
-            .map(
-              (t, i) => `
+            .map((t, i) => {
+              const adj = t.adjMeta;
+              let altLine = '';
+              if (adj.hasWiki) {
+                if (state.datasetMode === 'community') {
+                  altLine = `<span style="font-size:10.5px; color:var(--blue);">Hybrid: ${fmtCoins(adj.hybridCph)}/h</span>`;
+                } else {
+                  altLine = `<span style="font-size:10.5px; color:var(--text-muted);">Comm: ${fmtCoins(adj.communityCph)}/h</span>`;
+                }
+              }
+              return `
             <tr data-idx="${i}">
               <td class="mono val-muted">${i + 1}</td>
               <td>
-                <div class="item-cell">
+                <div class="item-cell" style="max-width:255px;">
                   <span class="item-title">${esc(t.name)}</span>
                   <span class="item-sub">${esc(t.where || t.island)}${t.warp ? ` · <span class="mono">${esc(t.warp)}</span>` : ''} ${renderMethodTags(t)}</span>
                 </div>
@@ -2084,14 +2381,15 @@ function renderGameplay(s, el) {
               <td class="num">
                 <div class="cost-compare">
                   <span class="val-gold">${fmtCoins(t.adjCph)}/hr</span>
-                  ${t.adjMeta.dragPct > 0 ? `<span style="font-size:10.5px; color:var(--amber);">−${t.adjMeta.dragPct}% drag</span>` : ''}
+                  ${altLine}
+                  ${adj.dragPct > 0 ? `<span style="font-size:10.5px; color:var(--amber);">−${adj.dragPct}% drag</span>` : ''}
                 </div>
               </td>
               <td class="num val-muted" style="font-size:12px;">${esc(t.cycleText)}</td>
               <td><button class="btn-exec" type="button">Math →</button></td>
             </tr>
-          `
-            )
+          `;
+            })
             .join('')}
         </tbody>
       </table>
@@ -2101,17 +2399,42 @@ function renderGameplay(s, el) {
   el.querySelectorAll('tbody tr').forEach((tr) => {
     tr.addEventListener('click', () => {
       const t = rows[Number(tr.dataset.idx)];
+      const adj = t.adjMeta;
       openPlaybook(
         t.name,
         `${t.category} · ${t.empirical?.modelType || 'Empirical Model'}`,
         t.drops[0]?.itemTag || null,
         t.playbook,
         [
-          { label: `${paceLabel} (${expLabel})`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
-          { label: t.empirical?.supportsSuccessOverride ? 'Clear / S+ Rate' : 'Active Rate', val: t.empirical?.supportsSuccessOverride ? `${t.adjMeta.sPct}% (−${t.adjMeta.dragPct}% drag)` : t.adjMeta.cycleLabel },
-          { label: t.empirical?.keyCostPerRun > 0 ? 'Kuudra Key / Clear' : t.empirical?.kismet ? 'Kismet Reroll' : 'Tracked Sample', val: t.empirical?.keyCostPerRun > 0 ? `−${fmtCoins(t.empirical.keyCostPerRun)}` : t.empirical?.kismet ? (t.empirical.kismet.isProfitable ? `+${fmtCoins(t.empirical.kismet.netEvPerRun)}/S+` : 'Skip (−EV)') : `${t.contributors}p (${t.communityTrackedHours.toFixed(0)}h)` }
+          { label: `${dsLabel} (${paceLabel})`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
+          {
+            label: adj.isMfAffected ? '0.27.3 Magic Find' : t.empirical?.supportsSuccessOverride ? 'Clear / S+ Rate' : 'Active Rate',
+            val: adj.isMfAffected
+              ? `${adj.effMf} MF (${adj.mfMult.toFixed(2)}×)`
+              : t.empirical?.supportsSuccessOverride
+              ? `${adj.sPct}% (−${adj.dragPct}% drag)`
+              : adj.cycleText
+          },
+          {
+            label: adj.hasWiki ? 'Community Telemetry' : t.empirical?.keyCostPerRun > 0 ? 'Kuudra Key / Clear' : t.empirical?.kismet ? 'Kismet Reroll' : 'Tracked Sample',
+            val: adj.hasWiki
+              ? `${fmtCoins(adj.communityCph)}/hr`
+              : t.empirical?.keyCostPerRun > 0
+              ? `−${fmtCoins(t.empirical.keyCostPerRun)}`
+              : t.empirical?.kismet
+              ? t.empirical.kismet.isProfitable
+                ? `+${fmtCoins(t.empirical.kismet.netEvPerRun)}/S+`
+                : 'Skip (−EV)'
+              : `${t.contributors}p (${t.communityTrackedHours.toFixed(0)}h)`
+          }
         ],
-        { drops: t.drops, requirements: t.requirements, cphBreakdown: t.cphBreakdown, empirical: t.empirical }
+        {
+          drops: t.drops,
+          requirements: t.requirements,
+          cphBreakdown: t.cphBreakdown,
+          empirical: t.empirical,
+          liveTask: t
+        }
       );
     });
   });
@@ -2531,6 +2854,94 @@ function renderDrawerBody() {
   if (!row) return;
   const pb = row.playbook || {};
   const det = state.activeItemDetail;
+  const empD = row.extra?.empirical;
+  const liveTask =
+    row.extra?.liveTask ||
+    (empD && state.snapshot?.activeTasks?.find((x) => x.name === row.title)) ||
+    null;
+  const liveAdj = liveTask
+    ? recalcWithSuccessOverride(liveTask, liveTask.empirical?.paces?.[state.paceMode], state.customSuccessRate, state.paceMode)
+    : null;
+  const dsLabels = { hybrid: 'Hybrid', wiki: 'Wiki Math', community: 'Community' };
+  const paceLabels = { perm: 'Perm / Endgame', pf: 'Realistic / PF', chill: 'Chill / Budget' };
+  const curDsLabel = dsLabels[state.datasetMode] || 'Hybrid';
+  const curPaceLabel = paceLabels[state.paceMode] || 'Realistic / PF';
+
+  // Refresh top drawer stats live when switching datasets inside the drawer
+  const drawerStats = liveTask && liveAdj
+    ? [
+        { label: `${curDsLabel} (${curPaceLabel})`, val: `${fmtCoins(liveAdj.cph)}/hr`, cls: 'val-gold' },
+        {
+          label: liveAdj.isMfAffected ? '0.27.3 Magic Find' : empD?.supportsSuccessOverride ? 'Clear / S+ Rate' : 'Active Rate',
+          val: liveAdj.isMfAffected
+            ? `${liveAdj.effMf} MF (${liveAdj.mfMult.toFixed(2)}×)`
+            : empD?.supportsSuccessOverride
+            ? `${liveAdj.sPct}% (−${liveAdj.dragPct}% drag)`
+            : liveAdj.cycleText
+        },
+        {
+          label: liveAdj.hasWiki ? 'Community Telemetry' : empD?.keyCostPerRun > 0 ? 'Kuudra Key / Clear' : empD?.kismet ? 'Kismet Reroll' : 'Tracked Sample',
+          val: liveAdj.hasWiki
+            ? `${fmtCoins(liveAdj.communityCph)}/hr`
+            : empD?.keyCostPerRun > 0
+            ? `−${fmtCoins(empD.keyCostPerRun)}`
+            : empD?.kismet
+            ? empD.kismet.isProfitable
+              ? `+${fmtCoins(empD.kismet.netEvPerRun)}/S+`
+              : 'Skip (−EV)'
+            : `${liveTask.contributors || 0}p (${(liveTask.communityTrackedHours || 0).toFixed(0)}h)`
+        }
+      ]
+    : row.stats || [];
+
+  // 0. Dual-Dataset & Post-0.27.3 Magic Find Comparison Card
+  let datasetCompareHtml = '';
+  if (empD && liveAdj && (empD.wikiMath || empD.magicFind)) {
+    const wm = empD.wikiMath;
+    const mfInfo = empD.magicFind || {};
+    const dPct = liveAdj.deltaHybridVsCommPct;
+    const dBadge =
+      dPct != null
+        ? `<span class="badge ${dPct >= 0 ? 'badge-green' : 'badge-amber'}" style="font-size:10px; margin-left:4px;">${dPct >= 0 ? '+' : ''}${dPct}% vs Comm</span>`
+        : '';
+    datasetCompareHtml = `
+      <div class="drawer-section">
+        <h3>Dual-Dataset &amp; Post-0.27.3 Magic Find Analysis ${wm ? '(Click to Switch Mode)' : ''}</h3>
+        ${
+          wm
+            ? `<div class="dataset-grid">
+                 <button type="button" class="dataset-card ${state.datasetMode === 'hybrid' ? 'active' : ''}" data-ds="hybrid">
+                   <div class="stat-mini-label">Hybrid (Emp × Wiki)</div>
+                   <div class="stat-mini-val val-gold">${fmtCoins(liveAdj.hybridCph)}/hr</div>
+                   <div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px;">${liveAdj.hybridRate} ${esc(wm.unitLabel)}${dBadge}</div>
+                 </button>
+                 <button type="button" class="dataset-card ${state.datasetMode === 'wiki' ? 'active' : ''}" data-ds="wiki">
+                   <div class="stat-mini-label">Pure Wiki Math</div>
+                   <div class="stat-mini-val">${fmtCoins(liveAdj.pureWikiCph)}/hr</div>
+                   <div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px;">Theo ${liveAdj.theoRate} ${esc(wm.unitLabel)} (100% ok)</div>
+                 </button>
+                 <button type="button" class="dataset-card ${state.datasetMode === 'community' ? 'active' : ''}" data-ds="community">
+                   <div class="stat-mini-label">Community Telemetry</div>
+                   <div class="stat-mini-val">${fmtCoins(liveAdj.communityCph)}/hr</div>
+                   <div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px;">${liveTask.contributors || 0}p · ${(liveTask.communityTrackedHours || 0).toFixed(0)}h tracked</div>
+                 </button>
+               </div>`
+            : ''
+        }
+        <div class="formula-card" style="border-left-color: ${liveAdj.isMfAffected ? 'var(--green)' : 'var(--blue)'};">
+          <ul class="formula-list">
+            <li><strong>0.27.3 Magic Find (${liveAdj.isMfAffected ? 'SCALES DROPS' : liveAdj.hasPartialMf ? 'MOB DROPS ONLY' : 'NOT AFFECTED'}):</strong> ${
+              liveAdj.isMfAffected
+                ? `<span class="mono val-gold">${liveAdj.effMf}/500 MF</span> (${state.magicFind} base${liveAdj.slayerBonus ? ` + ${liveAdj.slayerBonus} Slayer Lv.9` : ''}) → <strong>${liveAdj.mfMult.toFixed(2)}×</strong> Fortune scaling on ALL eligible drops.`
+                : esc(mfInfo.note || 'Dungeon/Kuudra chests and gathering fortunes do not scale with Magic Find.')
+            }</li>
+            ${mfInfo.note && liveAdj.isMfAffected ? `<li>${esc(mfInfo.note)}</li>` : ''}
+            ${wm?.sourceNote ? `<li><strong>Wiki Source:</strong> ${esc(wm.sourceNote)}</li>` : ''}
+          </ul>
+        </div>
+      </div>
+    `;
+  }
 
   // 1. Coins/Hr or Coins/Day Transparent Formula Card
   let formulaHtml = '';
@@ -2550,12 +2961,16 @@ function renderDrawerBody() {
                   ${['perm', 'pf', 'chill']
                     .map((pk) => {
                       const p = row.extra.empirical.paces[pk];
+                      const pAdj = liveTask ? recalcWithSuccessOverride(liveTask, p, state.customSuccessRate, pk) : null;
+                      const showCph = pAdj ? pAdj.cph : p.coinsPerHour;
+                      const showSub = pAdj ? pAdj.cycleText : `${p.cycleLabel} · ${p.ratePerHour} ${row.extra.empirical.unitLabel}`;
+                      const showDrag = pAdj ? pAdj.sPct < 100 : p.successRatePct != null && p.successRatePct < 100;
                       return `
                         <div class="pace-card ${state.paceMode === pk ? 'active' : ''}">
                           <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">${esc(p.label)}</div>
-                          <div class="mono val-gold" style="font-size:13.5px; margin-top:2px;">${fmtCoins(p.coinsPerHour)}/hr</div>
-                          <div class="mono" style="font-size:11px; color:var(--text-secondary);">${esc(p.cycleLabel)} · ${p.ratePerHour} ${esc(row.extra.empirical.unitLabel)}</div>
-                          ${p.successRatePct != null && p.successRatePct < 100 ? `<div class="mono" style="font-size:10.5px; color:var(--amber); margin-top:2px;">${p.successRatePct}% S+/ok (−${p.failDragPct}% fail drag)</div>` : ''}
+                          <div class="mono val-gold" style="font-size:13.5px; margin-top:2px;">${fmtCoins(showCph)}/hr</div>
+                          <div class="mono" style="font-size:11px; color:var(--text-secondary);">${esc(showSub)}</div>
+                          ${showDrag ? `<div class="mono" style="font-size:10.5px; color:var(--amber); margin-top:2px;">${pAdj ? pAdj.sPct : p.successRatePct}% S+/ok (−${pAdj ? pAdj.dragPct : p.failDragPct}% fail drag)</div>` : ''}
                         </div>
                       `;
                     })
@@ -2758,7 +3173,7 @@ function renderDrawerBody() {
   } else if (row.extra?.drops?.length) {
     breakdownHtml = `
       <div class="drawer-section">
-        <h3>Hourly Drop Value Breakdown (Smoothed Live Prices)</h3>
+        <h3>${empD?.wikiMath ? 'Community Tracked Drop Telemetry (Smoothed Live Prices)' : 'Hourly Drop Value Breakdown (Smoothed Live Prices)'}</h3>
         <div class="book-col">
           ${row.extra.drops
             .slice(0, 8)
@@ -2772,9 +3187,87 @@ function renderDrawerBody() {
     `;
   }
 
-  // Deep Mechanics Cards: Kismet Feather Reroll Guide, Wiki RNG Meter, Pocket Black Hole Audit, Tier Guard, Minions Offline NPC
+  // Deep Mechanics Cards: Post-0.27.3 Wiki Drop Table, Kismet Feather Reroll Guide, Wiki RNG Meter, Pocket Black Hole Audit, Tier Guard, Minions Offline NPC
   let deepIntelHtml = '';
-  const empD = row.extra?.empirical;
+
+  if (empD?.wikiMath?.drops?.length && liveAdj) {
+    const wm = empD.wikiMath;
+    const m = liveAdj.mfMult;
+    const fmtProb = (p) => {
+      if (p >= 0.999) return '100%';
+      const pct = p * 100;
+      if (pct >= 1) return `${pct.toFixed(2).replace(/\.00$/, '')}%`;
+      if (pct >= 0.01) return `${pct.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`;
+      return `${pct.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}%`;
+    };
+    const fmtExpQty = (q, isMf) => {
+      if (q >= 1) {
+        const txt = `${q >= 10 ? q.toFixed(1) : q.toFixed(2)}×`;
+        return isMf && q > 1.001 ? `<span class="val-gold">${txt}</span>` : txt;
+      }
+      return fmtProb(q);
+    };
+    const liveDrops = wm.drops
+      .map((d) => {
+        const effQty = d.mfAffected ? d.baseExpectedQty * m : d.baseExpectedQty;
+        const effEv = d.mfAffected ? d.baseEvPerUnit * m : d.baseEvPerUnit;
+        return { ...d, effQty, effEv };
+      })
+      .sort((a, b) => b.effEv - a.effEv);
+
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <h3>Post-0.27.3 Wiki Mathematical Drop Table (${esc(wm.label)} · ${liveAdj.effMf} MF)</h3>
+        <div class="formula-card" style="border-left-color: var(--blue); padding: 10px;">
+          <div class="table-scroll" style="border:1px solid var(--border); border-radius:var(--radius-sm); overflow-x:auto;">
+            <table class="wiki-drop-table">
+              <thead>
+                <tr>
+                  <th>Drop</th>
+                  <th class="num">Base (q × p)</th>
+                  <th class="num">E[qty] @ MF</th>
+                  <th class="num">Net Price</th>
+                  <th class="num">EV / ${esc(wm.unitName)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${liveDrops
+                  .map((d) => {
+                    const mfTag =
+                      !d.mfAffected && wm.mfAffected
+                        ? ' <span class="badge badge-muted" style="font-size:9px; padding:1px 4px;">No MF</span>'
+                        : d.mfAffected && !wm.mfAffected
+                        ? ' <span class="badge badge-green" style="font-size:9px; padding:1px 4px;">MF ×</span>'
+                        : '';
+                    const baseLabel = d.qty !== 1 ? `${d.qty}×${fmtProb(d.prob)}` : fmtProb(d.prob);
+                    return `
+                      <tr>
+                        <td>
+                          <span>${esc(d.name)}${mfTag}</span>
+                          ${d.chestCost > 0 ? `<div style="font-size:10px; color:var(--text-muted);">chest −${fmtCoins(d.chestCost)}</div>` : ''}
+                        </td>
+                        <td class="num val-muted">${baseLabel}</td>
+                        <td class="num">${fmtExpQty(d.effQty, d.mfAffected)}</td>
+                        <td class="num">${fmtCoins(d.netUnitPrice)}</td>
+                        <td class="num val-gold">+${fmtCoins(d.effEv)}</td>
+                      </tr>
+                    `;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+          <ul class="formula-list" style="margin-top:8px;">
+            <li>Gross Wiki Drops / ${esc(wm.unitName)}: <strong>${fmtCoins(liveAdj.wikiGrossEv)}</strong> (${fmtCoins(wm.fixedEv)} fixed + ${fmtCoins(wm.mfScalableBaseEv)} × ${m.toFixed(2)}× MF)</li>
+            ${wm.costPerUnit > 0 ? `<li>Less ${wm.keyCostPerUnit > 0 ? 'Live Kuudra Key' : 'Slayer Quest Fee'}: <strong class="val-red">−${fmtCoins(wm.costPerUnit)}</strong> → Net Base Drop EV: <strong>${fmtCoins(liveAdj.wikiNetEv)}/${esc(wm.unitName)}</strong></li>` : ''}
+            ${liveAdj.liveMeterFullEv > 0 ? `<li>Plus Wiki RNG Meter (3× weight${empD.rngMeter?.isSlayer ? ` @ ${liveAdj.effMf} MF` : ''}): <strong class="val-green">+${fmtCoins(liveAdj.liveMeterFullEv)}/${esc(wm.unitName)}</strong></li>` : ''}
+            ${liveAdj.liveKismetEv > 0 ? `<li>Plus Kismet Feather Reroll (+EV): <strong class="val-green">+${fmtCoins(liveAdj.liveKismetEv)}/${esc(wm.unitName)}</strong></li>` : ''}
+            <li><strong>Total Wiki EV: ${fmtCoins(liveAdj.wikiFullEv)}/${esc(wm.unitName)}</strong> → Hybrid (${liveAdj.hybridRate} ${esc(wm.unitLabel)}) = <strong class="val-gold">${fmtCoins(liveAdj.hybridCph)}/hr</strong> · Pure Wiki (${liveAdj.theoRate} ${esc(wm.unitLabel)}) = <strong>${fmtCoins(liveAdj.pureWikiCph)}/hr</strong></li>
+          </ul>
+        </div>
+      </div>
+    `;
+  }
 
   if (empD?.kismet) {
     const k = empD.kismet;
@@ -2805,14 +3298,21 @@ function renderDrawerBody() {
   if (empD?.rngMeter?.best) {
     const rm = empD.rngMeter;
     const b = rm.best;
+    const lb = rm.isSlayer && liveAdj?.liveMeterBoost ? liveAdj.liveMeterBoost : null;
+    const dispBase = lb ? lb.baseProb : b.baseProb;
+    const dispEff = lb ? lb.effProb : b.effProb;
+    const dispBoost = lb ? lb.boostMult : b.boostMult;
+    const dispNoMeter = lb ? lb.expectedRunsNoMeter : b.expectedRunsNoMeter;
+    const dispWithMeter = lb ? lb.expectedRunsWithMeter : b.expectedRunsWithMeter;
+    const dispFullEv = lb ? lb.deltaProb * b.netProfit : b.fullMeterEvPerRun;
     deepIntelHtml += `
       <div class="drawer-section">
-        <h3>Wiki RNG Meter Optimization (3× Linear Weight Formula)</h3>
+        <h3>Wiki RNG Meter Optimization (3× Linear Weight Formula${rm.isSlayer && liveAdj ? ` · @ ${liveAdj.effMf} MF` : ''})</h3>
         <div class="formula-card" style="border-left-color: var(--gold);">
           <div class="formula-eq">Optimal Target: ${esc(b.name)} — ${b.reqXp.toLocaleString()} XP/Score (${b.runsToGuarantee} runs to 100% guarantee)</div>
           <ul class="formula-list">
-            <li>Drop Rate Boost: <span class="mono">${(b.baseProb * 100).toFixed(3)}% → ${(b.effProb * 100).toFixed(3)}%</span> (<strong>${b.boostMult}×</strong> effective odds · expected runs ${b.expectedRunsNoMeter} → <strong>${b.expectedRunsWithMeter}</strong>)</li>
-            <li>Live Net Value: <strong>${fmtCoins(b.netProfit)}</strong> (${fmtCoins(b.grossPrice)}${b.chestCost ? ` − ${fmtCoins(b.chestCost)} chest` : ''}) → Full Meter Value <strong>+${fmtCoins(b.fullMeterEvPerRun)}/run</strong></li>
+            <li>Drop Rate Boost: <span class="mono">${(dispBase * 100).toFixed(3)}% → ${(dispEff * 100).toFixed(3)}%</span> (<strong>${dispBoost}×</strong> effective odds · expected runs ${dispNoMeter} → <strong>${dispWithMeter}</strong>)</li>
+            <li>Live Net Value: <strong>${fmtCoins(b.netProfit)}</strong> (${fmtCoins(b.grossPrice)}${b.chestCost ? ` − ${fmtCoins(b.chestCost)} chest` : ''}) → Full Meter Value <strong>+${fmtCoins(dispFullEv)}/run</strong></li>
             ${rm.launchNote ? `<li style="color:var(--amber);">${esc(rm.launchNote)}</li>` : ''}
           </ul>
           ${
@@ -2891,7 +3391,7 @@ function renderDrawerBody() {
 
   $('drawer-body').innerHTML = `
     <div class="drawer-stats">
-      ${(row.stats || [])
+      ${drawerStats
         .map(
           (st) => `
         <div class="stat-box">
@@ -2903,6 +3403,7 @@ function renderDrawerBody() {
         .join('')}
     </div>
 
+    ${datasetCompareHtml}
     ${formulaHtml}
     ${deepIntelHtml}
     ${statVerifyHtml}
@@ -2983,6 +3484,18 @@ function renderDrawerBody() {
     .forEach((b) =>
       b.addEventListener('click', () => {
         state.treeViewMode = b.dataset.tv;
+        renderDrawerBody();
+      })
+    );
+
+  $('drawer-body')
+    .querySelectorAll('button[data-ds]')
+    .forEach((b) =>
+      b.addEventListener('click', () => {
+        state.datasetMode = b.dataset.ds;
+        const sel = $('dataset-mode');
+        if (sel) sel.value = state.datasetMode;
+        renderView();
         renderDrawerBody();
       })
     );
