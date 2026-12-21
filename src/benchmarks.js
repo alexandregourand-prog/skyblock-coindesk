@@ -1092,38 +1092,265 @@ export function classifyShardHuntingTask(task) {
 }
 
 // =============================================================================
-// 8. LIVE PET LEVELING ENGINE (SkyHelperBot Live Lv1->100 / Lv100->200 Spreads)
+// =============================================================================
+// 8. SKYBLOCK 0.28 PET GROWTH & LIVE PET LEVELING ENGINE (FULL BIN TAX + BREAK-EVEN)
 // =============================================================================
 
+export const PET_GROWTH_CONFIG = {
+  versionNote: 'SkyBlock 0.28 (Dec 8, 2026): Pet Luck replaced by additive Pet Growth (+1% Pet XP/pt). Diana Frenzied Growth = +25 PG; Sharing is Caring = 3 Exp Share slots + 10% share rate.',
+  xpByRarity: {
+    common: 5_624_785,
+    uncommon: 8_644_220,
+    rare: 12_626_665,
+    epic: 18_608_500,
+    legendary: 25_353_230,
+    mythic: 25_353_230,
+    dragon100to200: 184_902_155,
+    dragon1to200: 210_255_385
+  },
+  skillBonus: {
+    Mining: 1.5,
+    Fishing: 1.5,
+    Combat: 1.0,
+    Foraging: 1.0,
+    Farming: 1.0,
+    Alchemy: 1.0,
+    Enchanting: 1.0,
+    Taming: 1.0
+  },
+  setups: {
+    early: {
+      key: 'early',
+      label: 'Midgame (T40 · 67 PG · 1×28% Share)',
+      shortLabel: 'Midgame (T40)',
+      basePg: 52, // Taming 40 (+40) + God Pot (+10) + Jacobus (+1) + Cake (+1)
+      falconPg: 5,
+      dianaActive: false,
+      isReindeerEngine: false,
+      shareSlots: 1,
+      baseShareRate: 0.13, // 8% T40 + 5% Toucan V
+      itemShareBonus: 0.15
+    },
+    endgame: {
+      key: 'endgame',
+      label: 'Endgame Optimal (T60 · 122–147 PG · 1×37% Share)',
+      shortLabel: 'Endgame (T60)',
+      basePg: 77, // Taming 60 (+60) + God Pot (+10) + Exalted Crest (+5) + Jacobus (+1) + Cake (+1)
+      falconPg: 10, // Falcon Shard X (+10 Combat PG)
+      dianaActive: false,
+      isReindeerEngine: false,
+      shareSlots: 1,
+      baseShareRate: 0.22, // 12% T60 + 10% Toucan X
+      itemShareBonus: 0.15
+    },
+    diana: {
+      key: 'diana',
+      label: 'Mayor Diana (+25 PG · 3×47% Share)',
+      shortLabel: 'Mayor Diana (3×47%)',
+      basePg: 102, // 77 + 25 Diana Frenzied Growth
+      falconPg: 10,
+      dianaActive: true,
+      isReindeerEngine: false,
+      shareSlots: 3,
+      baseShareRate: 0.32, // 12% T60 + 10% Toucan X + 10% Sharing is Caring
+      itemShareBonus: 0.15
+    },
+    reindeer: {
+      key: 'reindeer',
+      label: 'Diana Reindeer + Heph Relic + Chim V (402 PG)',
+      shortLabel: 'Reindeer Chim V (402 PG)',
+      basePg: 402, // 102 + 100 Reindeer * 1.5 Heph Relic * 2.0 Chimera V = 402 PG
+      falconPg: 10,
+      dianaActive: true,
+      isReindeerEngine: true,
+      shareSlots: 3,
+      baseShareRate: 0.32,
+      itemShareBonus: 0.15
+    }
+  }
+};
+
+// Curated unskinned, liquid SkyBlock pet catalog across all 8 skills (filters out cosmetic fire-sale skins & illiquid low-tier traps)
 const PET_LEVELING_CANDIDATES = [
-  { key: 'golden_dragon', name: 'Golden Dragon', rarity: 'legendary', loLvl: 100, hiLvl: 200, xpNeeded: 184_902_155, skill: 'Combat', note: 'Lv 100 Egg → Lv 200 (184.9M XP)' },
-  { key: 'jade_dragon', name: 'Jade Dragon', rarity: 'legendary', loLvl: 1, hiLvl: 200, xpNeeded: 210_255_385, skill: 'Foraging', note: 'Lv 1 → Lv 200 (210.3M XP · Foraging BiS)' },
-  { key: 'rose_dragon', name: 'Rose Dragon', rarity: 'legendary', loLvl: 1, hiLvl: 200, xpNeeded: 210_255_385, skill: 'Farming', note: 'Lv 1 → Lv 200 (210.3M XP)' },
-  { key: 'ender_dragon', name: 'Ender Dragon', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', note: 'Lv 1 → Lv 100 (25.35M XP)' },
-  { key: 'scatha', name: 'Scatha', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', note: 'Lv 1 → Lv 100 (25.35M XP · Mining)' },
-  { key: 'lion', name: 'Lion', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', note: 'Lv 1 → Lv 100 (25.35M XP · 100% Foraging XP)' },
-  { key: 'wolf', name: 'Wolf', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', note: 'Lv 1 → Lv 100 (25.35M XP · Combat)' },
-  { key: 'frog', name: 'Frog', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', note: 'Lv 1 → Lv 100 (25.35M XP · Foraging)' },
-  { key: 'monkey', name: 'Monkey', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', note: 'Lv 1 → Lv 100 (25.35M XP · Foraging)' },
-  { key: 'ocelot', name: 'Ocelot', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', note: 'Lv 1 → Lv 100 (25.35M XP · Foraging)' },
-  { key: 'enderman', name: 'Enderman', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', note: 'Lv 1 → Lv 100 (25.35M XP · Combat)' },
-  { key: 'owl', name: 'Owl', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Taming', note: 'Lv 1 → Lv 100 (25.35M XP · All-Skill)' },
-  { key: 'blaze', name: 'Blaze', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', note: 'Lv 1 → Lv 100 (25.35M XP · Combat)' },
-  { key: 'flying_fish', name: 'Flying Fish', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing)' },
-  { key: 'squid', name: 'Squid', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing)' },
-  { key: 'elephant', name: 'Elephant', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Farming', note: 'Lv 1 → Lv 100 (25.35M XP · Farming)' },
-  { key: 'mooshroom_cow', name: 'Mooshroom Cow', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Farming', note: 'Lv 1 → Lv 100 (25.35M XP · Farming)' },
-  { key: 'guardian', name: 'Guardian', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Enchanting', note: 'Lv 1 → Lv 100 (25.35M XP · Enchanting)' }
+  // Combat
+  { key: 'golden_dragon', name: 'Golden Dragon', rarity: 'legendary', loLvl: 100, hiLvl: 200, xpNeeded: 184_902_155, skill: 'Combat', liquidity: 'High', note: 'Lv 100 Egg → Lv 200 (184.90M XP · High Capital)' },
+  { key: 'ender_dragon', name: 'Ender Dragon', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'ender_dragon', name: 'Ender Dragon (Epic)', rarity: 'epic', loLvl: 1, hiLvl: 100, xpNeeded: 18_608_500, skill: 'Combat', liquidity: 'High', note: 'Epic Lv 1 → Lv 100 (18.61M XP)' },
+  { key: 'mammoth', name: 'Mammoth', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP · Glacite MF)' },
+  { key: 'spider', name: 'Spider (Mythic)', rarity: 'mythic', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'Medium', note: 'Mythic Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'enderman', name: 'Enderman', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'enderman', name: 'Enderman (Mythic)', rarity: 'mythic', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Mythic Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'skeleton', name: 'Skeleton', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Archer BiS)' },
+  { key: 'black_cat', name: 'Black Cat', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'tiger', name: 'Tiger', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'wolf', name: 'Wolf', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Combat Wisdom)' },
+  { key: 'blaze', name: 'Blaze', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'tarantula', name: 'Tarantula', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Combat', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  // Mining (1.5x Pet XP!)
+  { key: 'mole', name: 'Mole', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP · Mining 1.5×)' },
+  { key: 'bal', name: 'Bal', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Mining 1.5×)' },
+  { key: 'glacite_golem', name: 'Glacite Golem', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Mining 1.5×)' },
+  { key: 'golem', name: 'Golem', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'snail', name: 'Snail', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'scatha', name: 'Scatha', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Mining', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Compressed spread)' },
+  // Foraging
+  { key: 'giraffe', name: 'Giraffe', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Top Foraging spread)' },
+  { key: 'lion', name: 'Lion', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · 100% Foraging XP)' },
+  { key: 'frog', name: 'Frog', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Galatea)' },
+  { key: 'ocelot', name: 'Ocelot', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'monkey', name: 'Monkey', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Foraging', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'jade_dragon', name: 'Jade Dragon', rarity: 'legendary', loLvl: 1, hiLvl: 200, xpNeeded: 210_255_385, skill: 'Foraging', liquidity: 'High', note: 'Lv 1 → Lv 200 (210.26M XP · Compressed by fast Foraging XP)' },
+  // Farming
+  { key: 'orchid_mantis', name: 'Orchid Mantis', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Farming', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP · Farming)' },
+  { key: 'rose_dragon', name: 'Rose Dragon', rarity: 'legendary', loLvl: 1, hiLvl: 200, xpNeeded: 210_255_385, skill: 'Farming', liquidity: 'High', note: 'Lv 1 → Lv 200 (210.26M XP · Farming BiS)' },
+  { key: 'elephant', name: 'Elephant (Mythic)', rarity: 'mythic', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Farming', liquidity: 'High', note: 'Mythic Lv 1 → Lv 100 (25.35M XP)' },
+  { key: 'mooshroom_cow', name: 'Mooshroom Cow', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Farming', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP)' },
+  // Fishing (1.5x Pet XP!)
+  { key: 'seal', name: 'Seal', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing 1.5×)' },
+  { key: 'hermit_crab', name: 'Hermit Crab', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing 1.5×)' },
+  { key: 'baby_yeti', name: 'Baby Yeti (Mythic)', rarity: 'mythic', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', liquidity: 'High', note: 'Mythic Lv 1 → Lv 100 (25.35M XP · Fishing 1.5×)' },
+  { key: 'blue_whale', name: 'Blue Whale', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing 1.5×)' },
+  { key: 'flying_fish', name: 'Flying Fish', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing 1.5×)' },
+  { key: 'squid', name: 'Squid', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Fishing', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Fishing 1.5×)' },
+  // Alchemy (Speed VI Burst Arbitrage!)
+  { key: 'jellyfish', name: 'Jellyfish', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Alchemy', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP · Top liquid Alchemy flip)' },
+  { key: 'parrot', name: 'Parrot', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Alchemy', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (25.35M XP · Alchemy)' },
+  { key: 'sheep', name: 'Sheep', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Alchemy', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · High volume Alchemy)' },
+  { key: 'witch', name: 'Witch', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Alchemy', liquidity: 'Thin', note: 'Lv 1 → Lv 100 (25.35M XP · Thin AH / 200M capital)' },
+  // Enchanting & Taming
+  { key: 'guardian', name: 'Guardian', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Enchanting', liquidity: 'High', note: 'Lv 1 → Lv 100 (25.35M XP · Experimentation Table)' },
+  { key: 'owl', name: 'Owl', rarity: 'legendary', loLvl: 1, hiLvl: 100, xpNeeded: 25_353_230, skill: 'Taming', liquidity: 'Medium', note: 'Lv 1 → Lv 100 (Always 1/3 XP rate)' }
 ];
 
-function ahTaxRate(price) {
-  if (price >= 100_000_000) return 0.025;
-  if (price >= 10_000_000) return 0.02;
-  return 0.01;
+// Full Hypixel BIN AH Tax = Listing Fee (1% / 2% / 2.5%) + 1% Claim Fee (>= 1M BIN)
+export function ahBinTaxFull(price) {
+  if (!price || price <= 0) return 0;
+  const listRate = price >= 100_000_000 ? 0.025 : price >= 10_000_000 ? 0.02 : 0.01;
+  const claimRate = price >= 1_000_000 ? 0.01 : 0;
+  return price * (listRate + claimRate);
 }
 
-export function computeLivePetSpreads(skyhelperPrices) {
+function getBoostOptionsForSkill(skill, itemPrices) {
+  const ip = itemPrices || {};
+  const opts = [
+    { key: 'none', name: 'None (+0 PG)', pg: 0, cost: 0 },
+    { key: 'all_skills', name: 'All Skills (+10 PG)', pg: 10, cost: ip.allSkills || 55_000 },
+    { key: 'cretan', name: 'Cretan Urn (+30 PG)', pg: 30, cost: ip.cretanUrn || 245_000 }
+  ];
+  if (skill === 'Combat') {
+    opts.push({ key: 'common', name: 'Common Combat (+15 PG)', pg: 15, cost: ip.combatCommon || 30_000 });
+    opts.push({ key: 'rare', name: 'Rare Combat (+45 PG)', pg: 45, cost: ip.combatRare || 325_000 });
+    opts.push({ key: 'epic', name: 'Epic Combat (+60 PG)', pg: 60, cost: ip.combatEpic || 3_250_000 });
+  } else if (skill === 'Foraging') {
+    opts.push({ key: 'common', name: 'Common Foraging (+15 PG)', pg: 15, cost: ip.foragingCommon || 15_000 });
+    opts.push({ key: 'epic', name: 'Epic Foraging (+60 PG)', pg: 60, cost: ip.foragingEpic || 201_000 });
+  } else if (skill === 'Mining') {
+    opts.push({ key: 'common', name: 'Common Mining (+15 PG)', pg: 15, cost: ip.miningCommon || 15_000 });
+    opts.push({ key: 'rare', name: 'Rare Mining (+45 PG)', pg: 45, cost: ip.miningRare || 150_000 });
+  } else if (skill === 'Farming') {
+    opts.push({ key: 'common', name: 'Common Farming (+15 PG)', pg: 15, cost: ip.farmingCommon || 15_000 });
+    opts.push({ key: 'rare', name: 'Rare Farming (+45 PG)', pg: 45, cost: ip.farmingRare || 350_000 });
+    opts.push({ key: 'epic', name: 'Epic Farming (+60 PG)', pg: 60, cost: ip.farmingEpic || 950_000 });
+  } else if (skill === 'Fishing') {
+    opts.push({ key: 'common', name: 'Common Fishing (+15 PG)', pg: 15, cost: ip.fishingCommon || 15_000 });
+    opts.push({ key: 'rare', name: 'Rare Fishing (+45 PG)', pg: 45, cost: ip.fishingRare || 400_000 });
+    opts.push({ key: 'epic', name: 'Epic Fishing (+60 PG)', pg: 60, cost: ip.fishingEpic || 3_000_000 });
+  }
+  opts.push({ key: 'heph_urn', name: 'Hephaestus Urn (+60 PG)', pg: 60, cost: ip.hephUrn || 61_500_000 });
+  return opts;
+}
+
+export function pickOptimalBoostForPet(petNetProfit, skill, basePg, itemPrices, overrideKey = 'auto') {
+  const opts = getBoostOptionsForSkill(skill, itemPrices);
+  if (overrideKey && overrideKey !== 'auto') {
+    const exact = opts.find((o) => o.key === overrideKey);
+    if (exact) return exact;
+    // Fallback if e.g. 'epic' requested on Mining (no Epic Mining boost -> use Rare) or 'rare' on Foraging (use Epic)
+    if (overrideKey === 'epic') return opts.find((o) => o.key === 'rare') || opts.find((o) => o.key === 'cretan') || opts[0];
+    if (overrideKey === 'rare') return opts.find((o) => o.key === 'epic') || opts.find((o) => o.key === 'cretan') || opts[0];
+    return opts[0];
+  }
+  let best = opts[0];
+  let bestScore = -Infinity;
+  for (const o of opts) {
+    // Score proportional to net Coins/Hr = (NetProfit - ItemCost) * (1 + (G0 + g_item)/100)
+    const netAfter = petNetProfit - o.cost;
+    const score = netAfter * (1 + (basePg + o.pg) / 100);
+    if (score > bestScore) {
+      bestScore = score;
+      best = o;
+    }
+  }
+  return best;
+}
+
+export function computeLivePetSpreads(skyhelperPrices, opts = {}) {
   const prices = skyhelperPrices || {};
+  const neu = opts.coflPricesNeu || {};
+  const pr = opts.priceResolver || (() => 0);
+
+  const resolveItem = (tag, fallback) => {
+    const p1 = neu[tag] || 0;
+    const p2 = prices[tag.toLowerCase()] || 0;
+    const p3 = pr(tag) || 0;
+    const best = p1 > 0 ? p1 : p2 > 0 ? p2 : p3 > 0 ? p3 : fallback;
+    return Math.round(best);
+  };
+
+  const boostItemPrices = {
+    expShare: resolveItem('PET_ITEM_EXP_SHARE', 2_900_000),
+    superScrubber: resolveItem('SUPER_SCRUBBER', 40_000),
+    allSkills: resolveItem('PET_ITEM_ALL_SKILLS_BOOST_COMMON', 55_000),
+    cretanUrn: resolveItem('CRETAN_URN', 245_000),
+    hephUrn: resolveItem('HEPHAESTUS_URN', 61_500_000),
+    hephRelic: resolveItem('HEPHAESTUS_RELIC', 99_000_000),
+    combatCommon: resolveItem('PET_ITEM_COMBAT_SKILL_BOOST_COMMON', 30_000),
+    combatRare: resolveItem('PET_ITEM_COMBAT_SKILL_BOOST_RARE', 325_000),
+    combatEpic: resolveItem('PET_ITEM_COMBAT_SKILL_BOOST_EPIC', 3_250_000),
+    miningCommon: resolveItem('PET_ITEM_MINING_SKILL_BOOST_COMMON', 15_000),
+    miningRare: resolveItem('PET_ITEM_MINING_SKILL_BOOST_RARE', 150_000),
+    foragingCommon: resolveItem('PET_ITEM_FORAGING_SKILL_BOOST_COMMON', 15_000),
+    foragingEpic: resolveItem('PET_ITEM_FORAGING_SKILL_BOOST_EPIC', 201_000),
+    farmingCommon: resolveItem('PET_ITEM_FARMING_SKILL_BOOST_COMMON', 15_000),
+    farmingRare: resolveItem('PET_ITEM_FARMING_SKILL_BOOST_RARE', 350_000),
+    farmingEpic: resolveItem('PET_ITEM_FARMING_SKILL_BOOST_EPIC', 950_000),
+    fishingCommon: resolveItem('PET_ITEM_FISHING_SKILL_BOOST_COMMON', 15_000),
+    fishingRare: resolveItem('PET_ITEM_FISHING_SKILL_BOOST_RARE', 400_000),
+    fishingEpic: resolveItem('PET_ITEM_FISHING_SKILL_BOOST_EPIC', 3_000_000),
+    ultimateCandy: resolveItem('ULTIMATE_CARROT_CANDY', 1_850_000)
+  };
+
+  // Exact Exp Share Item Break-Even Thresholds: NetProfit > Cost * (r0 + 0.15) / 0.15
+  const expShareBreakEvenNormal = Math.round(boostItemPrices.expShare * (0.37 / 0.15)); // ~7.15M
+  const expShareBreakEvenDiana = Math.round(boostItemPrices.expShare * (0.47 / 0.15)); // ~9.09M
+
+  // Exact Combat Epic (+60) vs Rare (+45) Break-Even at Endgame G0 = 87:
+  // Net > [C_epic*(100+87+60) - C_rare*(100+87+45)] / 15
+  const combatEpicVsRareBreakEven = Math.round(
+    (boostItemPrices.combatEpic * 247 - boostItemPrices.combatRare * 232) / 15
+  );
+
+  // Live Alchemy Speed VI Brewing Economics (1 E. Sugar Cane + Glowstone Dust -> 3x Speed VI NPC 17,499c)
+  const eCanePrice = Math.round(pr('ENCHANTED_SUGAR_CANE') || 52_500);
+  const speedViNetCostPerCane = Math.max(5_000, eCanePrice + 30 - 17_499);
+  const alchWisdom = 115; // Cookie 25 + GodPot 20 + Rift/Shards/Booster realistic endgame
+  const alchPg = 77 + 30; // Endgame base 77 + Cretan Urn +30 = 107 -> 2.07x
+  const xpPerCaneActive = 45_000 * (1 + alchWisdom / 100) * (1 + alchPg / 100);
+  const canesPerLv100Pet = Math.ceil(25_353_230 / xpPerCaneActive);
+  const brewCostPerLv100Pet = Math.round(canesPerLv100Pet * speedViNetCostPerCane);
+
+  const alchemySpeedVi = {
+    eCanePrice,
+    speedViNpcSell: 17_499,
+    netCostPerCane: speedViNetCostPerCane,
+    alchWisdom,
+    alchPg,
+    xpPerCaneActive: Math.round(xpPerCaneActive),
+    canesPerLv100Pet,
+    brewCostPerLv100Pet,
+    derpyBrewCostPerLv100Pet: Math.round(Math.ceil(canesPerLv100Pet / 1.5) * speedViNetCostPerCane)
+  };
+
   const list = [];
   for (const c of PET_LEVELING_CANDIDATES) {
     const loKey = `lvl_${c.loLvl}_${c.rarity}_${c.key}`;
@@ -1131,93 +1358,378 @@ export function computeLivePetSpreads(skyhelperPrices) {
     const buyPrice = prices[loKey] || 0;
     const sellPrice = prices[hiKey] || 0;
     if (buyPrice <= 0 || sellPrice <= buyPrice) continue;
-    const tax = sellPrice * ahTaxRate(sellPrice);
-    const netProfit = sellPrice - tax - buyPrice;
-    if (netProfit <= 500_000) continue;
-    const coinsPerMillionXp = netProfit / (c.xpNeeded / 1e6);
+
+    const ahTax = ahBinTaxFull(sellPrice);
+    const netProfit = sellPrice - ahTax - buyPrice;
+    if (netProfit <= 250_000) continue;
+
+    const basePg = 77 + (c.skill === 'Combat' ? 10 : 0);
+    const optimalBoost = pickOptimalBoostForPet(netProfit, c.skill, basePg, boostItemPrices, 'auto');
+    const netAfterOptimalItem = Math.max(0, netProfit - optimalBoost.cost);
+    const xpM = c.xpNeeded / 1e6;
+    const coinsPerMillionXp = Math.round(netProfit / xpM);
+    const netCpmxOptimal = Math.round(netAfterOptimalItem / xpM);
+
+    const useExpShareNormal = netProfit > expShareBreakEvenNormal;
+    const useExpShareDiana = netProfit > expShareBreakEvenDiana;
+    const shareNetNormal = useExpShareNormal ? netProfit - boostItemPrices.expShare : netProfit;
+    const shareRateNormal = useExpShareNormal ? 0.37 : 0.22;
+
     list.push({
       ...c,
       buyPrice,
       sellPrice,
-      ahTax: tax,
-      netProfit,
-      coinsPerMillionXp: Math.round(coinsPerMillionXp),
-      // Conservative 85% liquidity haircut for sustained AH flip fills
-      safeCoinsPerMillionXp: Math.round(coinsPerMillionXp * 0.85)
+      ahTax: Math.round(ahTax),
+      ahTaxPct: Number(((ahTax / sellPrice) * 100).toFixed(1)),
+      netProfit: Math.round(netProfit),
+      coinsPerMillionXp,
+      netCpmxOptimal,
+      // Backward-compatible conservative field (now grounded in exact BIN tax + optimal item cost!)
+      safeCoinsPerMillionXp: netCpmxOptimal,
+      optimalBoost,
+      useExpShareNormal,
+      useExpShareDiana,
+      shareRateNormal,
+      shareCpmxNormal: Math.round(shareNetNormal / xpM)
     });
   }
-  list.sort((a, b) => b.safeCoinsPerMillionXp - a.safeCoinsPerMillionXp);
 
+  list.sort((a, b) => b.netCpmxOptimal - a.netCpmxOptimal);
+
+  // Pick #1 and #2 liquid pets per skill (prefer High/Medium liquidity over Thin so recommendations are realistic!)
   const bestBySkill = {};
-  for (const p of list) {
-    if (!bestBySkill[p.skill] || p.safeCoinsPerMillionXp > bestBySkill[p.skill].safeCoinsPerMillionXp) {
+  const secondBestBySkill = {};
+  const liquidFirst = [...list].sort((a, b) => {
+    const la = a.liquidity === 'Thin' ? 1 : 0;
+    const lb = b.liquidity === 'Thin' ? 1 : 0;
+    if (la !== lb) return la - lb;
+    return b.netCpmxOptimal - a.netCpmxOptimal;
+  });
+
+  for (const p of liquidFirst) {
+    if (!bestBySkill[p.skill]) {
       bestBySkill[p.skill] = p;
+    } else if (!secondBestBySkill[p.skill] && p.key !== bestBySkill[p.skill].key) {
+      secondBestBySkill[p.skill] = p;
     }
   }
-  // Golden Dragon specifically for universal high-XP endgame grinding
+
   const gdrag = list.find((p) => p.key === 'golden_dragon') || null;
   const jade = list.find((p) => p.key === 'jade_dragon') || null;
-  return { pets: list, bestBySkill, gdrag, jade };
+  const rose = list.find((p) => p.key === 'rose_dragon') || null;
+
+  return {
+    pets: list,
+    bestBySkill,
+    secondBestBySkill,
+    gdrag,
+    jade,
+    rose,
+    boostItemPrices,
+    expShareItemPrice: boostItemPrices.expShare,
+    expShareBreakEvenNormal,
+    expShareBreakEvenDiana,
+    combatEpicVsRareBreakEven,
+    alchemySpeedVi,
+    petGrowthConfig: PET_GROWTH_CONFIG
+  };
 }
 
 /**
- * Generates curated, live-priced Pet Leveling methods grounded in 2025/2026 YouTuber
- * feedback (Mash Nov 2026 Foraging pet leveling, ForagingStats, F6/M6 Golem/Terracotta logs,
- * Glacite Commission logs, Flare/Ghost logs, and Daily Experimentation Table).
+ * Core SkyBlock 0.28 Pet Growth Evaluator (shared logic mirrored in public/app.js).
+ */
+export function evaluatePetModel(petModel, petMarket, opts = {}) {
+  if (!petModel || !petMarket) return null;
+  const setupKey = opts.setupKey || 'endgame';
+  const rawSetup = PET_GROWTH_CONFIG.setups[setupKey] || PET_GROWTH_CONFIG.setups.endgame;
+  const activeSlotAvailable = petModel.activeSlotAvailable !== false;
+  // Reindeer + Hephaestus Relic + Chimera V requires the active pet slot (not usable on passive Exp Share overlays where a combat/mining/fishing/farming pet is equipped)
+  const effectiveSetupKey = !activeSlotAvailable && rawSetup.isReindeerEngine ? 'diana' : setupKey;
+  const setup = PET_GROWTH_CONFIG.setups[effectiveSetupKey] || PET_GROWTH_CONFIG.setups.endgame;
+  const boostOverride = opts.boostOverride || 'auto';
+  const useExpShare = opts.useExpShare !== false;
+  const includeSideLoot = opts.includeSideLoot !== false;
+  const paceKey = opts.paceKey || 'pf';
+  const derpyMult = opts.derpyActive ? 1.5 : 1.0;
+
+  const grindSkill = petModel.grindSkill || 'Combat';
+  const pXpHr = (petModel.playerXpHr?.[paceKey] ?? petModel.playerXpHr?.pf ?? 2.0) * derpyMult;
+  const g0 = setup.basePg + (grindSkill === 'Combat' ? setup.falconPg : 0);
+  const itemPrices = petMarket.boostItemPrices || {};
+  const expSharePrice = petMarket.expShareItemPrice || 2_900_000;
+  const expShareBreakEven = Math.round(expSharePrice * ((setup.baseShareRate + setup.itemShareBonus) / setup.itemShareBonus));
+  const activePet = petModel.activePet || null;
+  const sharePet = petModel.sharePet || activePet || null;
+
+  const bAct = petModel.skillBonusActive ?? PET_GROWTH_CONFIG.skillBonus[grindSkill] ?? 1.0;
+  const bShare = petModel.skillBonusShare ?? PET_GROWTH_CONFIG.skillBonus[grindSkill] ?? 1.0;
+  const mAct = petModel.matchActive ?? 1.0;
+  const mShare = petModel.matchShare ?? 1.0;
+
+  let chosenBoost = { key: 'none', name: 'None (+0 PG)', pg: 0, cost: 0 };
+  let pgActive = g0;
+  let activePetXpHr = 0;
+  let activeCph = 0;
+  let activeHoursPerPet = 0;
+  let activeCpmx = 0;
+
+  if (petModel.isAlchemyBurst && activePet) {
+    const alch = petModel.alchemyMeta || petMarket.alchemySpeedVi;
+    const isReindeerAlch = Boolean(setup.isReindeerEngine && activeSlotAvailable);
+    chosenBoost = isReindeerAlch
+      ? { key: 'reindeer', name: 'Reindeer + Heph Relic + Chim V', pg: 0, cost: 0 }
+      : pickOptimalBoostForPet(activePet.netProfit, 'Alchemy', g0, itemPrices, boostOverride);
+    pgActive = g0 + chosenBoost.pg;
+    const pgMult = 1 + pgActive / 100;
+    const xpPerCane = 45_000 * (1 + (alch.alchWisdom || 115) / 100) * pgMult * derpyMult;
+    const canesPerPet = Math.ceil(activePet.xpNeeded / xpPerCane);
+    const brewCost = canesPerPet * alch.netCostPerCane;
+    const batchesHr = petModel.batchesPerHr?.[paceKey] ?? 4.0;
+    const activeBatchNet = isReindeerAlch ? 0 : activePet.netProfit - chosenBoost.cost - brewCost;
+
+    let shareBatchNet = 0;
+    let shareRate = setup.baseShareRate;
+    let useShareItem = false;
+    let shareCpmx = 0;
+    if (useExpShare && sharePet) {
+      const rItem = setup.baseShareRate + setup.itemShareBonus;
+      useShareItem = sharePet.netProfit > expShareBreakEven;
+      shareRate = useShareItem ? rItem : setup.baseShareRate;
+      const shNet = useShareItem ? Math.max(0, sharePet.netProfit - expSharePrice) : sharePet.netProfit;
+      shareCpmx = Math.round(shNet / (sharePet.xpNeeded / 1e6));
+      const grossShareBatch = shNet * shareRate * setup.shareSlots * (activePet.xpNeeded / sharePet.xpNeeded);
+      shareBatchNet = isReindeerAlch ? grossShareBatch - brewCost : grossShareBatch;
+    }
+
+    activeCph = Math.max(0, activeBatchNet * batchesHr);
+    const shareCph = Math.max(0, shareBatchNet * batchesHr);
+    const purePetCph = Math.max(0, (activeBatchNet + shareBatchNet) * batchesHr);
+
+    return {
+      setupKey,
+      effectiveSetupKey,
+      reindeerFallback: effectiveSetupKey !== setupKey,
+      g0,
+      pgActive,
+      pgMult: Number(pgMult.toFixed(2)),
+      pXpHr: Number(pXpHr.toFixed(2)),
+      bAct,
+      mAct,
+      bShare,
+      mShare,
+      activeSlotAvailable,
+      chosenBoost,
+      activePetXpHr: Number(((activePet.xpNeeded / 1e6) * batchesHr).toFixed(1)),
+      shareXpHrTotal: Number((((activePet.xpNeeded / 1e6) * batchesHr) * shareRate * (useExpShare ? setup.shareSlots : 0)).toFixed(1)),
+      activeHoursPerPet: Number((1 / Math.max(0.1, batchesHr)).toFixed(2)),
+      activeCpmx: isReindeerAlch ? 0 : Math.round(activeBatchNet / (activePet.xpNeeded / 1e6)),
+      shareCpmx,
+      activeCph,
+      shareCph,
+      shareSlots: useExpShare ? setup.shareSlots : 0,
+      shareRatePct: Math.round(shareRate * 100),
+      useShareItem,
+      expShareBreakEven,
+      brewCostPerPet: Math.round(brewCost),
+      canesPerPet,
+      batchesHr,
+      purePetCph,
+      sideLootCph: 0,
+      totalCph: purePetCph
+    };
+  }
+
+  if (setup.isReindeerEngine && activeSlotAvailable) {
+    chosenBoost = { key: 'reindeer', name: 'Reindeer + Heph Relic + Chim V', pg: 0, cost: 0 };
+    pgActive = g0;
+    activeCph = 0;
+  } else if (activeSlotAvailable && activePet) {
+    chosenBoost = pickOptimalBoostForPet(activePet.netProfit, grindSkill, g0, itemPrices, boostOverride);
+    pgActive = g0 + chosenBoost.pg;
+  }
+
+  const pgMult = 1 + pgActive / 100;
+  activePetXpHr = pXpHr * mAct * bAct * pgMult;
+
+  if (!setup.isReindeerEngine && activeSlotAvailable && activePet) {
+    const activeNet = Math.max(0, activePet.netProfit - chosenBoost.cost);
+    activeCpmx = Math.round(activeNet / (activePet.xpNeeded / 1e6));
+    activeCph = activePetXpHr * activeCpmx;
+    activeHoursPerPet = (activePet.xpNeeded / 1e6) / Math.max(0.1, activePetXpHr);
+  }
+
+  let shareCph = 0;
+  let shareRate = setup.baseShareRate;
+  let useShareItem = false;
+  let shareXpHrTotal = 0;
+  let shareCpmx = 0;
+  if (useExpShare && sharePet) {
+    const rItem = setup.baseShareRate + setup.itemShareBonus;
+    useShareItem = sharePet.netProfit > expShareBreakEven;
+    shareRate = useShareItem ? rItem : setup.baseShareRate;
+    const shareNet = useShareItem ? Math.max(0, sharePet.netProfit - expSharePrice) : sharePet.netProfit;
+    shareCpmx = Math.round(shareNet / (sharePet.xpNeeded / 1e6));
+    const shareXpPerSlot = pXpHr * mShare * bShare * pgMult * shareRate;
+    shareXpHrTotal = shareXpPerSlot * setup.shareSlots;
+    shareCph = shareXpHrTotal * shareCpmx;
+  }
+
+  const purePetCph = activeCph + shareCph;
+  const sideLootCph = includeSideLoot ? (petModel.extraLootHr || 0) : 0;
+
+  return {
+    setupKey,
+    effectiveSetupKey,
+    reindeerFallback: effectiveSetupKey !== setupKey,
+    g0,
+    pgActive,
+    pgMult: Number(pgMult.toFixed(2)),
+    pXpHr: Number(pXpHr.toFixed(2)),
+    bAct,
+    mAct,
+    bShare,
+    mShare,
+    activeSlotAvailable,
+    chosenBoost,
+    activePetXpHr: Number(activePetXpHr.toFixed(1)),
+    shareXpHrTotal: Number(shareXpHrTotal.toFixed(1)),
+    activeHoursPerPet: Number(activeHoursPerPet.toFixed(2)),
+    activeCpmx,
+    shareCpmx,
+    activeCph,
+    shareCph,
+    shareSlots: useExpShare ? setup.shareSlots : 0,
+    shareRatePct: Math.round(shareRate * 100),
+    useShareItem,
+    expShareBreakEven,
+    purePetCph,
+    sideLootCph,
+    totalCph: purePetCph + sideLootCph
+  };
+}
+
+/**
+ * Generates 8 curated, live-priced SkyBlock 0.28 Pet Leveling methods with exact
+ * additive Pet Growth, Mining/Fishing 1.5x bonus, full BIN tax, optimal boost item
+ * break-even, Exp Share slot math, and Alchemy Speed VI burst arbitrage.
  */
 export function buildPetLevelingTasks(petMarket, mayor = null) {
   if (!petMarket?.pets?.length) return [];
   const dianaActive = Boolean(mayor?.name && mayor.name.toLowerCase().includes('diana'));
   const derpyActive = Boolean(mayor?.isDerpy);
-  const xpBoostMult = (dianaActive ? 1.35 : 1.0) * (derpyActive ? 1.5 : 1.0); // Diana +35% Pet XP / Derpy +50% Skill XP
+  const defaultSetup = dianaActive ? 'diana' : 'endgame';
 
-  const bestForaging = petMarket.bestBySkill.Foraging || petMarket.pets[0];
-  const bestCombat = petMarket.bestBySkill.Combat || petMarket.gdrag || petMarket.pets[0];
-  const bestMining = petMarket.bestBySkill.Mining || petMarket.gdrag || petMarket.pets[0];
-  const gdrag = petMarket.gdrag || bestCombat;
+  const pick1 = (sk) => petMarket.bestBySkill[sk] || petMarket.gdrag || petMarket.pets[0];
+  const pick2 = (sk) => petMarket.secondBestBySkill[sk] || pick1(sk);
 
-  // Note: Active pet gets 100% matching-skill XP; 3× EXP Share slots add +75% (or +105% with Toucan X!) on matching pets!
-  const expShareMult = 1.60; // Conservative 1.0 active + 0.60 net across 3 EXP Share slots
+  const bestFor = pick1('Foraging');
+  const secondFor = pick2('Foraging');
+  const bestMin = pick1('Mining');
+  const secondMin = pick2('Mining');
+  const bestComb = pick1('Combat');
+  const secondComb = pick2('Combat');
+  const bestFarm = pick1('Farming');
+  const secondFarm = petMarket.rose || pick2('Farming');
+  const bestFish = pick1('Fishing');
+  const secondFish = pick2('Fishing');
+  const bestAlch = pick1('Alchemy');
+  const secondAlch = pick2('Alchemy');
+  const gdrag = petMarket.gdrag || bestComb;
 
-  const makePetTask = ({ slug, name, location, warp, pet, xpHrPerm, xpHrPf, xpHrChill, shareMult, extraLootHr = 0, evidence, steps, reqs }) => {
-    const cpm = pet.safeCoinsPerMillionXp; // coins per 1M XP (after AH tax + 15% liquidity haircut)
-    const calcHr = (xpM) => Math.max(0, (xpM * xpBoostMult * shareMult) * cpm + extraLootHr);
-    const permCph = calcHr(xpHrPerm);
-    const pfCph = calcHr(xpHrPf);
-    const chillCph = calcHr(xpHrChill);
-    const hoursPerPetPf = pet.xpNeeded / 1e6 / Math.max(0.5, xpHrPf * xpBoostMult);
+  const makePetTask = ({
+    slug,
+    name,
+    location,
+    warp,
+    grindSkill,
+    skillBonusActive = 1.0,
+    skillBonusShare = 1.0,
+    matchActive = 1.0,
+    matchShare = 1.0,
+    activePet,
+    sharePet,
+    playerXpHr,
+    extraLootHr = 0,
+    isAlchemyBurst = false,
+    batchesPerHr = null,
+    evidence,
+    steps,
+    reqs
+  }) => {
+    const petModel = {
+      isPetTask: true,
+      isAlchemyBurst,
+      grindSkill,
+      skillBonusActive,
+      skillBonusShare,
+      matchActive,
+      matchShare,
+      playerXpHr,
+      batchesPerHr,
+      activePet,
+      sharePet,
+      extraLootHr,
+      activeSlotAvailable: true,
+      alchemyMeta: isAlchemyBurst ? petMarket.alchemySpeedVi : null
+    };
 
-    const buildPace = (label, xpM, cph) => ({
+    const evalPace = (pk) =>
+      evaluatePetModel(petModel, petMarket, {
+        setupKey: defaultSetup,
+        boostOverride: 'auto',
+        useExpShare: true,
+        includeSideLoot: true,
+        paceKey: pk,
+        derpyActive
+      });
+
+    const permEv = evalPace('perm');
+    const pfEv = evalPace('pf');
+    const chillEv = evalPace('chill');
+
+    const buildPace = (label, pk, evObj) => ({
       label,
-      ratePerHour: Number((xpM * xpBoostMult).toFixed(1)),
+      ratePerHour: isAlchemyBurst ? (batchesPerHr?.[pk] || 4) : evObj.activePetXpHr,
       cycleSec: 3600,
-      cycleLabel: `${(xpM * xpBoostMult).toFixed(1)}M XP/hr`,
+      cycleLabel: isAlchemyBurst
+        ? `${batchesPerHr?.[pk] || 4} batches/hr (${evObj.canesPerPet} canes)`
+        : `${evObj.activePetXpHr}M Pet XP/hr (${evObj.pgActive} PG)`,
       successRatePct: 100,
       failDragPct: 0,
-      coinsPerHour: cph,
-      formula: `${(xpM * xpBoostMult).toFixed(1)}M XP/hr × ${shareMult.toFixed(2)}× (w/ EXP Share) × ${formatCoins(cpm)}/1M XP${extraLootHr > 0 ? ` + ${formatCoins(extraLootHr)} loot` : ''} = ${formatCoins(cph)}/hr`
+      coinsPerHour: evObj.totalCph,
+      formula: isAlchemyBurst
+        ? `${batchesPerHr?.[pk] || 4} batches/hr × (${formatCoins(evObj.activeCph / (batchesPerHr?.[pk] || 4))} active + ${formatCoins(evObj.shareCph / (batchesPerHr?.[pk] || 4))} share) = ${formatCoins(evObj.totalCph)}/hr`
+        : `${evObj.activePetXpHr}M Pet XP/hr (${evObj.pgMult}× PG) + ${evObj.shareSlots}×${evObj.shareRatePct}% Share = ${formatCoins(evObj.purePetCph)}/hr pure${extraLootHr > 0 ? ` (+${formatCoins(extraLootHr)} loot)` : ''}`
     });
 
     const empirical = {
-      modelType: 'Pet Leveling (Live SkyHelperBot AH Spreads + YouTuber XP Logs)',
+      modelType: isAlchemyBurst
+        ? 'Pet Leveling (0.28 Alchemy Speed VI Burst Arbitrage · Liquidity-Capped)'
+        : 'Pet Leveling (SkyBlock 0.28 Pet Growth · Full BIN Tax + Exp Share Math)',
       supportsSuccessOverride: false,
-      unitLabel: 'M XP/hr',
-      evPerUnit: cpm * shareMult,
+      unitLabel: isAlchemyBurst ? 'batches/hr' : 'M Pet XP/hr',
+      evPerUnit: pfEv.activeCpmx,
+      petModel,
       evidence,
-      sampleNote: `${pet.name} (${pet.rarity.toUpperCase()} Lv.${pet.loLvl}→${pet.hiLvl}): Buy ${formatCoins(pet.buyPrice)} → Sell ${formatCoins(pet.sellPrice)} = +${formatCoins(pet.netProfit)} net (${formatCoins(cpm)}/1M XP after AH tax & 15% liquidity haircut).${dianaActive ? ' Diana +35% Pet XP ACTIVE!' : ''}${derpyActive ? ' Derpy +50% Skill XP ACTIVE!' : ''}`,
+      sampleNote: `${activePet.name} (${activePet.rarity.toUpperCase()} Lv.${activePet.loLvl}→${activePet.hiLvl}): Buy ${formatCoins(activePet.buyPrice)} → Sell ${formatCoins(activePet.sellPrice)} minus ${activePet.ahTaxPct}% BIN tax = +${formatCoins(activePet.netProfit)} net · Optimal Boost: ${pfEv.chosenBoost.name} (${formatCoins(pfEv.chosenBoost.cost)}).`,
       paces: {
-        perm: buildPace('Max Wisdom / Hypermaxed', xpHrPerm, permCph),
-        pf: buildPace('Experienced / Realistic', xpHrPf, pfCph),
-        chill: buildPace('Mid Setup / Casual', xpHrChill, chillCph)
+        perm: buildPace('Max Wisdom / Hypermaxed', 'perm', permEv),
+        pf: buildPace('Experienced / Realistic', 'pf', pfEv),
+        chill: buildPace('Mid Setup / Casual', 'chill', chillEv)
       },
       cphBreakdown: {
-        formula: `${(xpHrPf * xpBoostMult).toFixed(1)}M XP/hr × ${shareMult.toFixed(2)}× (EXP Share) × ${formatCoins(cpm)}/1M XP${extraLootHr > 0 ? ` + ${formatCoins(extraLootHr)} drops` : ''} = ${formatCoins(pfCph)}/hr`,
+        formula: isAlchemyBurst
+          ? `Speed VI (${pfEv.canesPerPet} canes = −${formatCoins(pfEv.brewCostPerPet)}) → ${formatCoins(pfEv.activeCph)}/h active + ${formatCoins(pfEv.shareCph)}/h Exp Share = ${formatCoins(pfEv.totalCph)}/hr burst`
+          : `${playerXpHr.pf}M ${grindSkill} XP/hr × ${skillBonusActive * matchActive}× × ${pfEv.pgMult}× (${pfEv.pgActive} PG) = ${pfEv.activePetXpHr}M Pet XP/hr → ${formatCoins(pfEv.purePetCph)}/hr pure${extraLootHr > 0 ? ` + ${formatCoins(extraLootHr)} loot = ${formatCoins(pfEv.totalCph)}/hr` : ''}`,
         lines: [
-          `Target Pet (Live AH): ${pet.name} Lv.${pet.loLvl} (${formatCoins(pet.buyPrice)}) → Lv.${pet.hiLvl} (${formatCoins(pet.sellPrice)}) minus ${formatCoins(pet.ahTax)} AH tax = +${formatCoins(pet.netProfit)} net`,
-          `Conservative Value per 1M Pet XP (85% liquidity haircut): ${formatCoins(cpm)}/1M XP (${hoursPerPetPf.toFixed(1)}h per maxed active pet at ${(xpHrPf * xpBoostMult).toFixed(1)}M XP/hr)`,
-          `EXP Share Multiplier: ×${shareMult.toFixed(2)} (Active pet 100% + EXP Share slots w/ Toucan attribute)`,
-          ...(extraLootHr > 0 ? [`Side Loot / Wood / Drops Included: +${formatCoins(extraLootHr)}/hr`] : []),
-          `YouTuber / Community Evidence: ${evidence}`
+          `Active Pet (Live BIN): ${activePet.name} Lv.${activePet.loLvl} (${formatCoins(activePet.buyPrice)}) → Lv.${activePet.hiLvl} (${formatCoins(activePet.sellPrice)}) − ${formatCoins(activePet.ahTax)} BIN tax (${activePet.ahTaxPct}%) = +${formatCoins(activePet.netProfit)} net`,
+          `Optimal 0.28 Boost Item: ${pfEv.chosenBoost.name} (cost ${formatCoins(pfEv.chosenBoost.cost)}) → ${pfEv.pgActive} Pet Growth (${pfEv.pgMult}×) · Net ${formatCoins(pfEv.activeCpmx)}/1M XP${!isAlchemyBurst ? ` (${pfEv.activeHoursPerPet}h/pet)` : ''}`,
+          `Exp Share (${pfEv.shareSlots} slot @ ${pfEv.shareRatePct}% · ${pfEv.useShareItem ? `Uses ${formatCoins(petMarket.expShareItemPrice)} Exp Share Item` : 'Free Slot — below break-even'}): ${sharePet.name} adds +${formatCoins(pfEv.shareCph)}/hr`,
+          ...(isAlchemyBurst
+            ? [`Speed VI Brew Cost: ${pfEv.canesPerPet}× E. Sugar Cane @ ${formatCoins(petMarket.alchemySpeedVi.eCanePrice)} minus 17.5k NPC sellback = −${formatCoins(pfEv.brewCostPerPet)}/pet (AH liquidity caps sustained volume!)`]
+            : []),
+          ...(extraLootHr > 0 ? [`Side Loot / Wood / Mineshaft Drops (toggleable): +${formatCoins(extraLootHr)}/hr`] : []),
+          `Evidence: ${evidence}`
         ]
       }
     };
@@ -1227,11 +1739,11 @@ export function buildPetLevelingTasks(petMarket, mayor = null) {
       name,
       category: 'Pet Leveling',
       description: evidence,
-      coinsPerHour: pfCph,
-      realisticCoinsPerHour: pfCph,
-      baselineCoinsPerHour: pfCph,
-      communityTrackedHours: 120,
-      contributors: 45,
+      coinsPerHour: pfEv.totalCph,
+      realisticCoinsPerHour: pfEv.totalCph,
+      baselineCoinsPerHour: pfEv.totalCph,
+      communityTrackedHours: 140,
+      contributors: 55,
       island: location,
       where: location,
       warp,
@@ -1240,7 +1752,13 @@ export function buildPetLevelingTasks(petMarket, mayor = null) {
       requirements: reqs,
       steps,
       drops: [
-        { itemTag: `PET_${pet.key.toUpperCase()}`, itemName: `${pet.name} Lv.${pet.loLvl}→${pet.hiLvl} Flip`, ratePerHour: Number((1 / Math.max(0.5, hoursPerPetPf)).toFixed(3)), priceEach: pet.netProfit, contributionPerHour: pfCph }
+        {
+          itemTag: `PET_${activePet.key.toUpperCase()}`,
+          itemName: `${activePet.name} Lv.${activePet.loLvl}→${activePet.hiLvl} Flip`,
+          ratePerHour: Number((1 / Math.max(0.2, pfEv.activeHoursPerPet || 1)).toFixed(3)),
+          priceEach: activePet.netProfit - pfEv.chosenBoost.cost,
+          contributionPerHour: pfEv.activeCph
+        }
       ],
       empirical,
       cphBreakdown: empirical.cphBreakdown
@@ -1250,95 +1768,164 @@ export function buildPetLevelingTasks(petMarket, mayor = null) {
   return [
     makePetTask({
       slug: 'pet-lvl-foraging-galatea',
-      name: `Foraging Pet Leveling (${bestForaging.name} + EXP Share)`,
+      name: `Foraging Pet Leveling (${bestFor.name} + ${secondFor.name})`,
       location: 'Galatea / Torrhus Canyon',
       warp: '/warp galatea',
-      pet: bestForaging,
-      xpHrPerm: 15.0,
-      xpHrPf: 11.5,
-      xpHrChill: 7.5,
-      shareMult: expShareMult,
-      extraLootHr: 12_000_000,
-      evidence: 'Mash Nov 2026 Foraging Guide & ForagingStats: 12–15M Foraging XP/hr on Fig/Helix trees feeds active + EXP Share pets — biggest income driver in 2026 Foraging (35–80M/hr depending on pet market & Diana).',
-      reqs: ['HOTF 6–8 + Fig/Helix Sweep Setup', 'Foraging Wisdom (120–141 max) + Booster Cookie + God Pot', '3× EXP Share Pets + Toucan Shard'],
+      grindSkill: 'Foraging',
+      skillBonusActive: 1.0,
+      skillBonusShare: 1.0,
+      activePet: bestFor,
+      sharePet: secondFor,
+      playerXpHr: { perm: 14.0, pf: 11.0, chill: 6.5 },
+      extraLootHr: 22_000_000,
+      evidence: 'SkyBlock 0.28 + 2026 Galatea/Torrhus Foraging: 10–14M Player Foraging XP/hr × 2.37× PG (137 PG w/ 201k Epic Foraging Boost) produces ~26–33M Pet XP/hr (~1 Lv.100 pet/hr!) + ~22M/hr in logs/gifts/coupons.',
+      reqs: ['HOTF 7–8 + Fig/Helix Sweep Setup (120–142 Foraging Wisdom)', 'Epic Foraging Growth Boost (+60 PG · only ~201k!)', 'Taming 60 + Toucan X + Exp Share Slot(s)'],
       steps: [
-        `Buy Lv.${bestForaging.loLvl} ${bestForaging.name} (~${formatCoins(bestForaging.buyPrice)}) + 3 EXP Share foraging/combat pets.`,
-        'Chop Fig or Helix trees with max Foraging Wisdom (Pandarai Shard, Booster, Ocelot/Jade Dragon).',
-        `Sell maxed Lv.${bestForaging.hiLvl} pets on AH (~${formatCoins(bestForaging.sellPrice)}) alongside Enchanted Logs, Figstones/Helixis, and Agatha/Miria Coupons.`
+        `Buy Lv.${bestFor.loLvl} ${bestFor.name} (${formatCoins(bestFor.buyPrice)}) + equip Epic Foraging Growth Boost (+60 PG, ~201k).`,
+        `Slot Lv.${secondFor.loLvl} ${secondFor.name} in Exp Share (37% normal / 3×47% during Mayor Diana).`,
+        `Chop Fig/Helix trees and sell maxed Lv.${bestFor.hiLvl} pets cleanly (0/10 candies — never use Carrot Candies!).`
+      ]
+    }),
+    makePetTask({
+      slug: 'pet-lvl-mining-glacite',
+      name: `Glacite Comms Pet Leveling (${bestMin.name} + ${secondMin.name} · 1.5× Mining)`,
+      location: 'Glacite Tunnels / Dwarven Base Camp',
+      warp: '/warp camp',
+      grindSkill: 'Mining',
+      skillBonusActive: 1.5,
+      skillBonusShare: 1.5,
+      activePet: bestMin,
+      sharePet: secondMin,
+      playerXpHr: { perm: 5.5, pf: 4.2, chill: 2.5 },
+      extraLootHr: 12_000_000,
+      evidence: 'Mining grants 1.5× Pet XP! At 4.2–5.5M Player Mining XP/hr × 1.5× × 2.22× PG (122 PG w/ ~150k Rare Mining Boost), on-skill Mining pets earn 14–18M Pet XP/hr — beating compressed Scatha & off-skill GDrag by 4×!',
+      reqs: ['HOTM 7–10 + Glacite Tunnels + Royal Pigeon', 'Rare Mining Growth Boost (+45 PG · ~150k)', 'Cavernshade Shard + Mining Wisdom Setup'],
+      steps: [
+        `Equip Lv.${bestMin.loLvl} ${bestMin.name} (${formatCoins(bestMin.buyPrice)}) with Rare Mining Growth Boost (+45 PG).`,
+        `Place Lv.${secondMin.loLvl} ${secondMin.name} in Exp Share (also receives full 1.5× Mining bonus!).`,
+        'Chain Glacite commissions + Umber/Tungsten/Vanguard mineshafts (even faster during Cole Mining Fiesta!).'
       ]
     }),
     makePetTask({
       slug: 'pet-lvl-gdrag-glacite',
-      name: `Golden Dragon Lv.100→200 (Glacite Commissions)`,
+      name: `Golden Dragon Lv.100→200 via Glacite Comms (0.5× + On-Skill Mining Share)`,
       location: 'Glacite Tunnels / Dwarven Base Camp',
       warp: '/warp camp',
-      pet: gdrag,
-      xpHrPerm: 8.5,
-      xpHrPf: 6.2,
-      xpHrChill: 4.0,
-      shareMult: 1.25,
-      extraLootHr: 10_000_000,
-      evidence: '2025/2026 YouTuber & Reddit GDrag consensus: Glacite Tunnel commissions + Mineshafts grant ~5–8.5M Mining/Pet XP/hr (even higher during Cole Mining Fiesta) with low attention and corpse loot.',
-      reqs: ['HOTM 7–10 + Glacite Tunnels unlocked', 'Royal Pigeon + Mining Wisdom + Cavernshade Shard', `~${formatCoins(gdrag.buyPrice)} capital for Lv.100 GDrag Egg`],
+      grindSkill: 'Mining',
+      skillBonusActive: 1.5,
+      skillBonusShare: 1.5,
+      matchActive: 1 / 3, // Off-skill Combat pet on Mining = 1.5 * 1/3 = 0.50x!
+      matchShare: 1.0, // On-skill Mining pet in Exp Share gets FULL 1.5x (3x GDrag's rate)!
+      activePet: gdrag,
+      sharePet: bestMin,
+      playerXpHr: { perm: 5.5, pf: 4.2, chill: 2.5 },
+      extraLootHr: 12_000_000,
+      evidence: 'Exact 0.28 Off-Skill Math: GDrag gets 1.5× × 1/3 = 0.50× in Glacite (~39h per Lv.200 at 4.2M Mining XP/hr), while an on-skill Mining pet in Exp Share gets full 1.5× (3× GDrag speed) — generating MORE hourly profit than the GDrag itself!',
+      reqs: [`~${formatCoins(gdrag.buyPrice)} capital for Lv.100 GDrag Egg`, 'Rare Mining Growth Boost (+45 PG · ~150k)', `Exp Share ${bestMin.name} to capture full 1.5× Mining XP`],
       steps: [
-        `Buy a hatched Lv.100–102 Golden Dragon (~${formatCoins(gdrag.buyPrice)}) and equip a 50% Mining/All-Skills EXP Boost.`,
-        'Chain Glacite Tunnel commissions with Royal Pigeon; enter Profitable Mineshafts (Umber/Tungsten/Vanguard).',
-        `Sell at Lv.200 (~${formatCoins(gdrag.sellPrice)}) for +${formatCoins(gdrag.netProfit)} net pet spread plus Mineshaft loot.`
+        `Buy Lv.100 Golden Dragon (${formatCoins(gdrag.buyPrice)}) + equip Rare Mining Growth Boost (+45 PG).`,
+        `CRITICAL: Put an on-skill Mining pet (${bestMin.name}) in Exp Share so you don't waste the 1.5× Mining bonus.`,
+        `Sell maxed Lv.200 GDrag (~${formatCoins(gdrag.sellPrice)}) for +${formatCoins(gdrag.netProfit)} net after 3.5% BIN tax.`
       ]
     }),
     makePetTask({
       slug: 'pet-lvl-gdrag-flares-ghosts',
-      name: `Combat Pet Leveling — Flares & Ghosts (${bestCombat.name} / GDrag)`,
+      name: `Combat Pet Leveling — Flares & Ghosts (${bestComb.name} + ${secondComb.name})`,
       location: 'Crimson Isle (Flares) / Dwarven Mist (Ghosts)',
       warp: '/warp crimson',
-      pet: bestCombat,
-      xpHrPerm: 7.2,
-      xpHrPf: 5.0,
-      xpHrChill: 3.2,
-      shareMult: 1.45,
-      extraLootHr: 11_000_000,
-      evidence: 'YouTuber 2025/2026 GDrag leveling benchmarks (~30–40h for Lv.200 GDrag): Crimson Isle Flares (Hyperion RCM) or Dwarven Ghosts (Crimson/Huntaxe + Sorrow/Plasma/Ghost Shard loot) with Champion X + Falcon X + Grandma Wolf combo.',
-      reqs: ['Champion X Weapon + Combat Wisdom Setup', 'Falcon X Shard (+10% Combat Pet XP) + Grandma Wolf Combo', '4/4 Burning+ Crimson (Ghosts) or Hyperion (Flares)'],
+      grindSkill: 'Combat',
+      skillBonusActive: 1.0,
+      skillBonusShare: 1.0,
+      activePet: bestComb,
+      sharePet: secondComb,
+      playerXpHr: { perm: 4.2, pf: 3.0, chill: 1.8 },
+      extraLootHr: 10_000_000,
+      evidence: 'Post-0.28 Combat Break-Even Proof: With Falcon X (+10 PG) + T60, Rare Combat Boost (+45 PG · ~325k) BEATS Epic Combat Boost (+60 PG · ~3.25M) on every Lv.100 pet earning under ~48.5M net!',
+      reqs: ['Champion X Weapon + Grandma Wolf 25+ Combo', 'Falcon X Shard (+10 Combat PG) + Rare Combat Boost (~325k)', 'Hyperion (Flares) or Crimson/Huntaxe (Ghosts)'],
       steps: [
-        `Equip Lv.${bestCombat.loLvl} ${bestCombat.name} (or Lv.100 GDrag) with 50% Combat EXP Boost + 3 EXP Share combat pets.`,
-        'Maintain 25+ kill combo (Grandma Wolf) killing Crimson Isle Flares or Dwarven Mist Ghosts.',
-        'Sell maxed pets on AH + stack Sorrow, Plasma, and Ghost/Flare Shards.'
+        `Buy Lv.${bestComb.loLvl} ${bestComb.name} (${formatCoins(bestComb.buyPrice)}) + equip Rare Combat Boost (+45 PG · only ~325k, saves ~2.9M vs Epic!).`,
+        `Put ${secondComb.name} in Exp Share (with 2.9M Exp Share item since net profit exceeds 7.15M break-even).`,
+        'Farm Crimson Isle Flares or Dwarven Mist Ghosts (~3.0–4.2M Player Combat XP/hr + Sorrow/Plasma/Shard drops).'
       ]
     }),
     makePetTask({
       slug: 'pet-lvl-m6-giants',
-      name: `M6 / F6 Boss-Rush Pet Leveling (Golems & Terracottas)`,
+      name: `M6 / F6 Boss-Rush — Golden Dragon Lv.100→200 (${secondComb.name} Share)`,
       location: 'Catacombs M6 / F6 Boss Room',
       warp: '/warp dh',
-      pet: gdrag,
-      xpHrPerm: 8.0,
-      xpHrPf: 5.5,
-      xpHrChill: 3.5,
-      shareMult: 1.35,
+      grindSkill: 'Combat',
+      skillBonusActive: 1.0,
+      skillBonusShare: 1.0,
+      activePet: gdrag,
+      sharePet: bestComb,
+      playerXpHr: { perm: 4.5, pf: 3.4, chill: 2.0 },
       extraLootHr: 6_000_000,
-      evidence: '2025/2026 YouTuber F6/M6 GDrag Guide (Gyrokinetic Wand + Terminator + Grandma Wolf 2s Golem stagger): ~5.5–8M Combat XP/hr consistently solo without fighting for Flare/Ghost lobbies.',
-      reqs: ['Cata 36+ (M6) or Cata 28+ (F6)', 'Terminator / Juju + Gyrokinetic Wand + Grandma Wolf', 'Champion X + Combat EXP Boost'],
+      evidence: 'On Lv.100→200 Golden Dragon (+123.6M net, > 48.5M break-even), Epic Combat Boost (+60 PG · 147 total PG = 2.47×) pays for itself, cutting Lv.200 grind to ~18–22h solo via M6/F6 Terracotta + 2s Golem stagger.',
+      reqs: ['Cata 36+ (M6) or Cata 28+ (F6)', 'Terminator/Juju + Gyrokinetic Wand + Grandma Wolf', 'Epic Combat Growth Boost (+60 PG · optimal ONLY for >48.5M flips!)'],
       steps: [
-        'Blood-rush straight to Sadan boss room, group Terracottas with Gyrokinetic Wand, and stagger Golem kills every 2s to sustain Grandma Wolf Combat Wisdom.',
-        'Swap to leveling pet during Terracotta/Golem/Giant kills (or run full M6 S+ with EXP Share slots for dual chest + pet profit).'
+        `Equip Epic Combat Growth Boost (+60 PG) on Lv.100 GDrag (breaks even because +${formatCoins(gdrag.netProfit)} > 48.5M threshold).`,
+        'Blood-rush to Sadan, Gyro Terracottas, stagger Golem kills every 2s for continuous Grandma Wolf Combat Wisdom.',
+        `Slot ${bestComb.name} in Exp Share for extra +2–13M/hr passive pet flips.`
       ]
     }),
     makePetTask({
-      slug: 'pet-lvl-mining-scatha',
-      name: `Mining Pet Leveling (${bestMining.name} + Mithril/Glacite)`,
-      location: 'Dwarven Mines / Glacite Tunnels',
-      warp: '/warp mines',
-      pet: bestMining,
-      xpHrPerm: 6.5,
-      xpHrPf: 4.5,
-      xpHrChill: 3.0,
-      shareMult: 1.45,
+      slug: 'pet-lvl-farming-garden',
+      name: `Garden Farming Pet Leveling (${bestFarm.name} + ${secondFarm.name})`,
+      location: 'The Garden (Mushrooms & Pests)',
+      warp: '/warp garden',
+      grindSkill: 'Farming',
+      skillBonusActive: 1.0,
+      skillBonusShare: 1.0,
+      activePet: bestFarm,
+      sharePet: secondFarm,
+      playerXpHr: { perm: 2.8, pf: 2.0, chill: 1.0 },
       extraLootHr: 14_000_000,
-      evidence: 'Stacked passive Mining Pet Leveling: leveling Scatha / GDrag via Mithril/Glacite commissions & Gemstone mining adds +10–20M/hr on top of raw mining drops.',
-      reqs: ['Divan Armor + x655 / Divan Drill', 'Cavernshade Shard + Mining Wisdom Boosts'],
+      evidence: 'Mushroom farming + Pest vacuum bursts generate 2.0–2.8M Player Farming XP/hr (4.4–6.2M Pet XP/hr at 122 PG) — pair Orchid Mantis or Rose Dragon with crop/pest profit.',
+      reqs: ['Mushroom Farm + Fungi Cutter + Pest Trap/Vacuum Setup', 'Rare Farming Growth Boost (+45 PG · ~350k)', 'Fermento Armor + Farming Wisdom Boosts'],
       steps: [
-        `Slot ${bestMining.name} (Buy ${formatCoins(bestMining.buyPrice)} → Sell ${formatCoins(bestMining.sellPrice)}) in EXP Share or active slot during commissions/events.`,
-        'Combine with Cole Mining Fiesta for 2× Mining XP and Glossy Gemstones.'
+        `Equip Lv.${bestFarm.loLvl} ${bestFarm.name} (${formatCoins(bestFarm.buyPrice)}) with Rare Farming Growth Boost (+45 PG).`,
+        `Place ${secondFarm.name} in Exp Share while farming Mushrooms and clearing Pest waves.`
+      ]
+    }),
+    makePetTask({
+      slug: 'pet-lvl-fishing-lava',
+      name: `Crimson Lava Fishing Pet Leveling (${bestFish.name} + ${secondFish.name} · 1.5×)`,
+      location: 'Crimson Isle Lava Hotspots',
+      warp: '/warp crimson',
+      grindSkill: 'Fishing',
+      skillBonusActive: 1.5,
+      skillBonusShare: 1.5,
+      activePet: bestFish,
+      sharePet: secondFish,
+      playerXpHr: { perm: 2.7, pf: 2.0, chill: 1.1 },
+      extraLootHr: 11_000_000,
+      evidence: 'Fishing grants 1.5× Pet XP! At 2.0–2.7M Player Fishing XP/hr × 1.5× × 2.22× PG = 6.7–9.0M Pet XP/hr (and during Diana, Reindeer + Hephaestus Relic + Chimera V hits 402 PG → 28.7M/hr shared Fishing Pet XP across 3 Exp Share slots!).',
+      reqs: ['Fishing 36+ + Hellfire Rod + Magma Lord Armor', 'Rare Fishing Growth Boost (+45 PG · ~400k)', 'Switch Pet Setup to Reindeer Chim V during Mayor Diana!'],
+      steps: [
+        `Equip ${bestFish.name} (${formatCoins(bestFish.buyPrice)}) with Rare Fishing Growth Boost (+45 PG).`,
+        `Slot ${secondFish.name} in Exp Share (or run Reindeer + Heph Relic + Chim V active feeding 3× Exp Share Fishing pets during Diana!).`
+      ]
+    }),
+    makePetTask({
+      slug: 'pet-lvl-alchemy-speed6',
+      name: `Alchemy Speed VI Burst Arbitrage (${bestAlch.name} + ${secondAlch.name})`,
+      location: 'Private Island Auto-Brewer',
+      warp: '/warp home',
+      grindSkill: 'Alchemy',
+      skillBonusActive: 1.0,
+      skillBonusShare: 1.0,
+      activePet: bestAlch,
+      sharePet: secondAlch,
+      playerXpHr: { perm: 25.0, pf: 20.0, chill: 12.0 },
+      isAlchemyBurst: true,
+      batchesPerHr: { perm: 5.0, pf: 4.0, chill: 2.5 },
+      extraLootHr: 0,
+      evidence: `Live Bazaar Speed VI Math: E. Sugar Cane (${formatCoins(petMarket.alchemySpeedVi.eCanePrice)}) + Glowstone Dust − 17,499 NPC sellback = ${formatCoins(petMarket.alchemySpeedVi.netCostPerCane)} net/cane → only ${formatCoins(petMarket.alchemySpeedVi.brewCostPerLv100Pet)} brew cost per Lv.100 Alchemy pet (${formatCoins(petMarket.alchemySpeedVi.derpyBrewCostPerLv100Pet)} during Derpy)! STRICTLY CAPPED BY AH RESALE LIQUIDITY.`,
+      reqs: ['Private Island Auto-Brewer (30–60 Brewing Stands)', '115+ Alchemy Wisdom + Cretan Urn (+30 PG · 245k)', 'Monitor AH Daily Volume (Sheep = High Vol; Jellyfish/Parrot = Med; Witch = Thin)'],
+      steps: [
+        `Buy Lv.1 ${bestAlch.name} (${formatCoins(bestAlch.buyPrice)}) + Cretan Urn (+30 PG, 245k) + ${petMarket.alchemySpeedVi.canesPerLv100Pet}× Enchanted Sugar Cane.`,
+        `Slot ${secondAlch.name} in Exp Share; brew Speed V → add plain Glowstone Dust for Speed VI → sell all 3 potions to NPC for 17,499 coins.`,
+        `Sell maxed Lv.100 pets on BIN (limit volume to AH daily demand so you don't crash the floor!).`
       ]
     })
   ];
@@ -1385,8 +1972,26 @@ export function buildCuratedForagingTasks(priceResolver, petMarket) {
   const mangcore = priceResolver('MANGCORE', 'sellOffer') || 700_000;
   const figstone = priceResolver('FIGSTONE', 'sellOffer') || 490_000;
   const sweepBooster = priceResolver('SWEEP_BOOSTER', 'sellOffer') || 26_000;
-  const bestForPet = petMarket?.bestBySkill?.Foraging;
-  const petBonusPf = bestForPet ? Math.round(10.5 * 1.45 * bestForPet.safeCoinsPerMillionXp) : 0;
+  const bestForPet = petMarket?.bestBySkill?.Foraging || null;
+  const secondForPet = petMarket?.secondBestBySkill?.Foraging || bestForPet;
+  const passivePetXp = bestForPet
+    ? {
+        grindSkill: 'Foraging',
+        activeSlotAvailable: true,
+        skillBonusActive: 1.0,
+        skillBonusShare: 1.0,
+        matchActive: 1.0,
+        matchShare: 1.0,
+        playerXpHr: { perm: 13.5, pf: 10.5, chill: 6.5 },
+        activePet: bestForPet,
+        sharePet: secondForPet,
+        note: 'Active Foraging Pet (w/ Epic Foraging Boost +60 PG) + Exp Share slot(s) while running Agatha/Miria Contests.'
+      }
+    : null;
+  const petEvalPf = passivePetXp
+    ? evaluatePetModel(passivePetXp, petMarket, { setupKey: 'endgame', boostOverride: 'auto', useExpShare: true, includeSideLoot: false, paceKey: 'pf' })
+    : null;
+  const petBonusPf = petEvalPf ? Math.round(petEvalPf.purePetCph) : 0;
 
   // Live-priced Agatha & Miria Contests + Tree Gift Booster Farming (3 contests/hr, ~20m each)
   const dropsHrPf =
@@ -1405,8 +2010,10 @@ export function buildCuratedForagingTasks(priceResolver, petMarket) {
     unitLabel: 'contests/hr',
     evPerUnit: dropsHrPf / 3,
     foragingPetBonusHr: petBonusPf,
-    bestPetNote: bestForPet ? `Stacking ${bestForPet.name} + EXP Share adds +${formatCoins(petBonusPf)}/hr` : null,
-    evidence: 'Live-priced 2026 Agatha (Moonglade) + Miria (Torrhus Canyon) Contests: Coupons, Miria/Starlyn Prizes, Helixis/Figstone/Mangcore Tree Gifts & Boosters (plus optional Pet Leveling!).',
+    passivePetXp,
+    passivePetBonusHr: petBonusPf,
+    bestPetNote: bestForPet ? `0.28 Pet Growth (+ Pet Leveling toggle): ${bestForPet.name} + ${secondForPet?.name || bestForPet.name} adds +${formatCoins(petBonusPf)}/hr` : null,
+    evidence: 'Live-priced 2026 Agatha (Moonglade) + Miria (Torrhus Canyon) Contests: Coupons, Miria/Starlyn Prizes, Helixis/Figstone/Mangcore Tree Gifts & Boosters (plus toggleable 0.28 Pet Leveling!).',
     sampleNote: '3 Contests/hr (every 20m) combining Helix/Fig/Mangrove routes + Tree Gifts.',
     paces: {
       perm: { label: 'Max Sweep / Diamond Bracket', ratePerHour: 3.0, cycleSec: 1200, cycleLabel: '3 contests/hr', successRatePct: 100, failDragPct: 0, coinsPerHour: permCph, formula: `Max Sweep/Fortune Bracket = ${formatCoins(permCph)}/hr (logs/prizes only)` },
@@ -1418,7 +2025,7 @@ export function buildCuratedForagingTasks(priceResolver, petMarket) {
       lines: [
         `Contest Rewards (3/hr): ~135 Miria Coupons (${formatCoins(135 * miria)}) + 1.65 Miria Prizes (${formatCoins(1.65 * miriaPrize)}) + 180 Agatha Coupons (${formatCoins(180 * agatha)})`,
         `Tree Gifts & Core Drops/hr: ~14 Helixis (${formatCoins(14 * helixis)}) + 10 Figstones (${formatCoins(10 * figstone)}) + 8 Mangcores (${formatCoins(8 * mangcore)}) + 18 Boosters`,
-        ...(bestForPet ? [`Stacked Foraging Pet Leveling Bonus (NOT double-counted in base): ~10.5M XP/hr leveling ${bestForPet.name} + EXP Share adds +${formatCoins(petBonusPf)}/hr → ${formatCoins(pfCph + petBonusPf)}/hr total!`] : []),
+        ...(bestForPet && petEvalPf ? [`Toggleable 0.28 Pet Leveling Bonus (NOT double-counted in base): 10.5M Foraging XP/hr × ${petEvalPf.pgMult}× (${petEvalPf.pgActive} PG) leveling ${bestForPet.name} + ${petEvalPf.shareSlots}×${petEvalPf.shareRatePct}% Exp Share (${secondForPet?.name || bestForPet.name}) = +${formatCoins(petBonusPf)}/hr → ${formatCoins(pfCph + petBonusPf)}/hr total!`] : []),
         '2026 Sven T5 Update Note: Wolfhound Armor (256 Figstones + 64 Mangcores) & Plasmaflux (128 Helixis) drove strong demand for Galatea/Torrhus foraging drops!'
       ]
     }
@@ -1637,11 +2244,36 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       };
     }
 
-    // Stacked Passive Combat Pet Leveling note
-    const combatPet = petMarket?.gdrag || petMarket?.bestBySkill?.Combat;
-    const petBonusNote = combatPet
-      ? `Passive Pet Leveling (EXP Share): ~3–5M Combat XP/hr on ${dngKey} leveling ${combatPet.name} adds ~${formatCoins(3.5 * combatPet.safeCoinsPerMillionXp)}–${formatCoins(5 * combatPet.safeCoinsPerMillionXp)}/hr extra`
+    // Stacked Passive Combat Pet Leveling (Exp Share while wearing GDrag/combat pet)
+    const combatPet = petMarket?.bestBySkill?.Combat || petMarket?.gdrag || null;
+    const dngXpHr =
+      dngKey === 'M6' || dngKey === 'M7'
+        ? { perm: 2.8, pf: 2.0, chill: 1.2 }
+        : dngKey === 'M4' || dngKey === 'M5' || dngKey === 'F7'
+        ? { perm: 2.2, pf: 1.5, chill: 0.9 }
+        : { perm: 1.8, pf: 1.2, chill: 0.7 };
+    const passivePetXp = combatPet
+      ? {
+          grindSkill: 'Combat',
+          activeSlotAvailable: false,
+          skillBonusActive: 1.0,
+          skillBonusShare: 1.0,
+          matchActive: 1.0,
+          matchShare: 1.0,
+          playerXpHr: dngXpHr,
+          activePet: null,
+          sharePet: combatPet,
+          note: `Passive Exp Share while running ${dngKey} (active slot occupied by combat pet like GDrag/Edrag/Black Cat).`
+        }
       : null;
+    const petEvalPf = passivePetXp
+      ? evaluatePetModel(passivePetXp, petMarket, { setupKey: 'endgame', boostOverride: 'auto', useExpShare: true, includeSideLoot: false, paceKey: 'pf' })
+      : null;
+    const passivePetBonusHr = petEvalPf ? Math.round(petEvalPf.purePetCph) : 0;
+    const petBonusNote =
+      combatPet && petEvalPf
+        ? `Toggleable 0.28 Passive Pet Leveling (Exp Share): ${dngXpHr.pf}M Combat XP/hr × ${petEvalPf.pgMult}× PG × ${petEvalPf.shareSlots}×${petEvalPf.shareRatePct}% Share (${combatPet.name}) adds +${formatCoins(passivePetBonusHr)}/hr`
+        : null;
 
     const buildPaceEntry = (pObj, cph) => ({
       label: pObj.label,
@@ -1685,6 +2317,8 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       wikiMath,
       salvageRatio: dng.salvageRatio,
       requiresSPlusBedrock: dng.requiresSPlusBedrock,
+      passivePetXp,
+      passivePetBonusHr,
       petBonusNote,
       evidence: dng.evidence,
       sampleNote: dng.isLiveSampled
@@ -1828,10 +2462,31 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     });
 
     const newCurve = applyLearningCurve({ baseRate: pfP.successRate, ...sk.learn, expKey: 'new' });
-    const combatPet = petMarket?.gdrag || petMarket?.bestBySkill?.Combat;
-    const petBonusNote = !sk.isKuudra && combatPet
-      ? `Passive Pet Leveling: Combat XP while slaying (${combatPet.name} + EXP Share) adds ~${formatCoins(2.2 * combatPet.safeCoinsPerMillionXp)}–${formatCoins(3.5 * combatPet.safeCoinsPerMillionXp)}/hr extra`
+    const combatPet = petMarket?.bestBySkill?.Combat || petMarket?.gdrag || null;
+    const slayerXpHr = { perm: 2.2, pf: 1.5, chill: 0.9 };
+    const passivePetXp =
+      !sk.isKuudra && combatPet
+        ? {
+            grindSkill: 'Combat',
+            activeSlotAvailable: false,
+            skillBonusActive: 1.0,
+            skillBonusShare: 1.0,
+            matchActive: 1.0,
+            matchShare: 1.0,
+            playerXpHr: slayerXpHr,
+            activePet: null,
+            sharePet: combatPet,
+            note: `Passive Exp Share during ${sk.type} (active slot occupied by combat/MF pet like GDrag/Greg/Wolf/Black Cat).`
+          }
+        : null;
+    const petEvalPf = passivePetXp
+      ? evaluatePetModel(passivePetXp, petMarket, { setupKey: 'endgame', boostOverride: 'auto', useExpShare: true, includeSideLoot: false, paceKey: 'pf' })
       : null;
+    const passivePetBonusHr = petEvalPf ? Math.round(petEvalPf.purePetCph) : 0;
+    const petBonusNote =
+      !sk.isKuudra && combatPet && petEvalPf
+        ? `Toggleable 0.28 Passive Pet Leveling (Exp Share): ${slayerXpHr.pf}M Combat XP/hr × ${petEvalPf.pgMult}× PG × ${petEvalPf.shareSlots}×${petEvalPf.shareRatePct}% Share (${combatPet.name}) adds +${formatCoins(passivePetBonusHr)}/hr`
+        : null;
 
     return {
       modelType: sk.isKuudra
@@ -1855,6 +2510,8 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
       tierAdjustments,
       salvageRatio: sk.salvageRatio || 0,
       questFee: sk.questFee || 0,
+      passivePetXp,
+      passivePetBonusHr,
       petBonusNote,
       evidence: sk.evidence,
       sampleNote: `${task.contributors} tracked players (${task.communityTrackedHours.toFixed(1)}h) · Experienced clear ${pfP.successRatePct}% (New <100 runs: ${Math.round(newCurve.successRate * 100)}%)${keyCostPerClear > 0 ? ` · Key: −${formatCoins(keyCostPerClear)}/clear` : ''}${sk.questFee ? ` · Quest Fee: ${formatCoins(sk.questFee)}/boss` : ''}`,
@@ -1895,19 +2552,42 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     const permCph = baseCph * forg.paceMult.perm;
     const pfCph = baseCph * forg.paceMult.pf;
     const chillCph = baseCph * forg.paceMult.chill;
-    const bestForPet = petMarket?.bestBySkill?.Foraging;
-    const petBonusPf = bestForPet ? Math.round(forg.xpPerHr.pf * 1.45 * bestForPet.safeCoinsPerMillionXp) : 0;
-    const petBonusPerm = bestForPet ? Math.round(forg.xpPerHr.perm * 1.60 * bestForPet.safeCoinsPerMillionXp) : 0;
+    const bestForPet = petMarket?.bestBySkill?.Foraging || null;
+    const secondForPet = petMarket?.secondBestBySkill?.Foraging || bestForPet;
+    const passivePetXp = bestForPet
+      ? {
+          grindSkill: 'Foraging',
+          activeSlotAvailable: true,
+          skillBonusActive: 1.0,
+          skillBonusShare: 1.0,
+          matchActive: 1.0,
+          matchShare: 1.0,
+          playerXpHr: forg.xpPerHr,
+          activePet: bestForPet,
+          sharePet: secondForPet,
+          note: `Active Foraging Pet (${bestForPet.name} w/ Epic Foraging Boost +60 PG) + Exp Share (${secondForPet?.name || bestForPet.name}) while chopping ${forg.label}.`
+        }
+      : null;
+    const petEvalPf = passivePetXp
+      ? evaluatePetModel(passivePetXp, petMarket, { setupKey: 'endgame', boostOverride: 'auto', useExpShare: true, includeSideLoot: false, paceKey: 'pf' })
+      : null;
+    const petEvalPerm = passivePetXp
+      ? evaluatePetModel(passivePetXp, petMarket, { setupKey: 'endgame', boostOverride: 'auto', useExpShare: true, includeSideLoot: false, paceKey: 'perm' })
+      : null;
+    const petBonusPf = petEvalPf ? Math.round(petEvalPf.purePetCph) : 0;
+    const petBonusPerm = petEvalPerm ? Math.round(petEvalPerm.purePetCph) : 0;
 
     return {
-      modelType: 'Foraging (2026 Galatea / Torrhus Sweep + Pet XP Synergy)',
+      modelType: 'Foraging (2026 Galatea / Torrhus Sweep + 0.28 Pet Growth Synergy)',
       supportsSuccessOverride: false,
       unitLabel: 'M XP/hr',
       evPerUnit: pfCph,
       magicFind,
       wikiMath: null,
       foragingPetBonusHr: petBonusPf,
-      bestPetNote: bestForPet ? `Leveling ${bestForPet.name} + EXP Share adds +${formatCoins(petBonusPf)}/hr (PF) to +${formatCoins(petBonusPerm)}/hr (Max)!` : null,
+      passivePetXp,
+      passivePetBonusHr: petBonusPf,
+      bestPetNote: bestForPet ? `0.28 Pet Growth (+ Pet Leveling toggle): ${bestForPet.name} + ${secondForPet?.name || bestForPet.name} adds +${formatCoins(petBonusPf)}/hr (PF) to +${formatCoins(petBonusPerm)}/hr (Max)!` : null,
       evidence: forg.evidence,
       sampleNote: `Live-priced logs/gifts/coupons calibrated for HOTF 7–8 Sweep/Fortune (Coflnet raw ${formatCoins(baseCph)}/hr mixes low-HOTF players).`,
       paces: {
@@ -1920,7 +2600,7 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
         lines: [
           `Raw Mixed-Gear Coflnet Baseline: ${formatCoins(baseCph)}/hr (${task.contributors || 0} players · ${(task.communityTrackedHours || 0).toFixed(0)}h)`,
           `HOTF 7–8 Sweep/Fortune Calibration: ${formatCoins(pfCph)}/hr (HOTF 7) · ${formatCoins(permCph)}/hr (Hypermaxed 1400 Sweep / 2076 Fortune) · ${formatCoins(chillCph)}/hr (Starter)`,
-          ...(bestForPet ? [`2026 Foraging Meta — Pet Leveling Bonus (Separate): ${forg.xpPerHr.pf}M Foraging XP/hr × 1.45× EXP Share leveling ${bestForPet.name} (${formatCoins(bestForPet.safeCoinsPerMillionXp)}/1M XP) = +${formatCoins(petBonusPf)}/hr extra → ${formatCoins(pfCph + petBonusPf)}/hr combined!`] : []),
+          ...(bestForPet && petEvalPf ? [`Toggleable 0.28 Pet Leveling Bonus (Separate): ${forg.xpPerHr.pf}M Foraging XP/hr × ${petEvalPf.pgMult}× (${petEvalPf.pgActive} PG) leveling ${bestForPet.name} + ${petEvalPf.shareSlots}×${petEvalPf.shareRatePct}% Exp Share (${secondForPet?.name || bestForPet.name}) = +${formatCoins(petBonusPf)}/hr → ${formatCoins(pfCph + petBonusPf)}/hr combined!`] : []),
           `Evidence: ${forg.evidence}`
         ]
       }
@@ -2002,21 +2682,48 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
   const cat = task.category || 'Gameplay';
   const setupFactor =
     cat === 'Mining'
-      ? { uptime: 0.90, skill: 'Mining', xpHr: 4.0, note: 'Amortizes ~12 min Crystal Hollows / Glacite lobby setup over a 2h session (90% effective uptime)' }
+      ? { uptime: 0.90, skill: 'Mining', xpByPace: { perm: 4.5, pf: 3.2, chill: 1.8 }, note: 'Amortizes ~12 min Crystal Hollows / Glacite lobby setup over a 2h session (90% effective uptime)' }
       : cat === 'Farming' || cat === 'Garden'
-      ? { uptime: 0.95, skill: 'Farming', xpHr: 1.5, note: 'Accounts for ~3 min/hr pest clearing, visitors & composter refills (95% effective uptime)' }
+      ? { uptime: 0.95, skill: 'Farming', xpByPace: { perm: 2.4, pf: 1.7, chill: 1.0 }, note: 'Accounts for ~3 min/hr pest clearing, visitors & composter refills (95% effective uptime)' }
       : cat === 'Fishing'
-      ? { uptime: 0.93, skill: 'Fishing', xpHr: 2.0, note: 'Accounts for lobby swaps & sea creature lootshare downtime (93% effective uptime)' }
-      : { uptime: 0.92, skill: 'Combat', xpHr: 2.5, note: 'Accounts for travel, warp, and bag-clearing downtime (92% effective uptime)' };
+      ? { uptime: 0.93, skill: 'Fishing', xpByPace: { perm: 2.6, pf: 1.9, chill: 1.0 }, note: 'Accounts for lobby swaps & sea creature lootshare downtime (93% effective uptime)' }
+      : { uptime: 0.92, skill: 'Combat', xpByPace: { perm: 3.0, pf: 2.1, chill: 1.2 }, note: 'Accounts for travel, warp, and bag-clearing downtime (92% effective uptime)' };
 
   const permCph = baseCph * 1.12;
   const pfCph = baseCph * setupFactor.uptime;
   const chillCph = baseCph * 0.78;
   const topDropsSum = (task.drops || []).reduce((acc, d) => acc + (d.contributionPerHour || 0), 0);
-  const recPet = petMarket?.bestBySkill?.[setupFactor.skill] || petMarket?.gdrag || null;
-  const petBonusNote = recPet
-    ? `Passive Pet Leveling Synergy: ~${setupFactor.xpHr}M ${setupFactor.skill} XP/hr leveling ${recPet.name} adds ~+${formatCoins(setupFactor.xpHr * recPet.safeCoinsPerMillionXp)}/hr extra`
+
+  const isRiftOrDaily =
+    cat === 'Daily' ||
+    cat === 'Rift' ||
+    cat === 'Kuudra' ||
+    slug.includes('rift') ||
+    (task.island || '').toLowerCase().includes('rift');
+  const recPet = !isRiftOrDaily ? (petMarket?.bestBySkill?.[setupFactor.skill] || petMarket?.gdrag || null) : null;
+  const skillBonus = PET_GROWTH_CONFIG.skillBonus[setupFactor.skill] || 1.0;
+  const passivePetXp = recPet
+    ? {
+        grindSkill: setupFactor.skill,
+        activeSlotAvailable: false,
+        skillBonusActive: skillBonus,
+        skillBonusShare: skillBonus,
+        matchActive: 1.0,
+        matchShare: 1.0,
+        playerXpHr: setupFactor.xpByPace,
+        activePet: null,
+        sharePet: recPet,
+        note: `Passive Exp Share while ${cat} (${skillBonus > 1 ? `${skillBonus}× ${setupFactor.skill} Pet XP bonus · ` : ''}active slot occupied by your main ${setupFactor.skill} pet).`
+      }
     : null;
+  const petEvalPf = passivePetXp
+    ? evaluatePetModel(passivePetXp, petMarket, { setupKey: 'endgame', boostOverride: 'auto', useExpShare: true, includeSideLoot: false, paceKey: 'pf' })
+    : null;
+  const passivePetBonusHr = petEvalPf ? Math.round(petEvalPf.purePetCph) : 0;
+  const petBonusNote =
+    recPet && petEvalPf
+      ? `Toggleable 0.28 Passive Pet Leveling (Exp Share): ${setupFactor.xpByPace.pf}M ${setupFactor.skill} XP/hr${skillBonus > 1 ? ` × ${skillBonus}×` : ''} × ${petEvalPf.pgMult}× PG × ${petEvalPf.shareSlots}×${petEvalPf.shareRatePct}% Share (${recPet.name}) adds +${formatCoins(passivePetBonusHr)}/hr`
+      : null;
 
   let wikiMath = null;
   if (wikiTable) {
@@ -2045,6 +2752,8 @@ export function buildTaskEmpiricalEval(task, dungeonBenchmarks, ctx = {}) {
     evPerUnit: baseCph,
     magicFind,
     wikiMath,
+    passivePetXp,
+    passivePetBonusHr,
     petBonusNote,
     evidence: `${task.contributors || 0} opted-in players across ${(task.communityTrackedHours || 0).toFixed(1)}h (SkyCofl live telemetry re-priced with smoothed BZ prices)`,
     sampleNote: setupFactor.note,

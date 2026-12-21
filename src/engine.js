@@ -1161,7 +1161,10 @@ export class SkyBlockEngine {
     };
 
     const kuudraKeys = computeKuudraKeyCosts(priceResolver);
-    const petMarket = computeLivePetSpreads(this.raw.skyHelperPrices);
+    const petMarket = computeLivePetSpreads(this.raw.skyHelperPrices, {
+      coflPricesNeu: this.raw.coflPricesNeu,
+      priceResolver
+    });
     const kismetPrice = this.getLivePrice('KISMET_FEATHER', 'instaBuy') || 1_500_000;
 
     const activeTasks = [];
@@ -1712,10 +1715,19 @@ export class SkyBlockEngine {
       kuudraKeys,
       kismetPrice,
       petMarket: {
-        pets: petMarket.pets.slice(0, 18),
+        pets: petMarket.pets.slice(0, 35),
         bestBySkill: petMarket.bestBySkill,
+        secondBestBySkill: petMarket.secondBestBySkill,
         gdrag: petMarket.gdrag,
-        jade: petMarket.jade
+        jade: petMarket.jade,
+        rose: petMarket.rose,
+        boostItemPrices: petMarket.boostItemPrices,
+        expShareItemPrice: petMarket.expShareItemPrice,
+        expShareBreakEvenNormal: petMarket.expShareBreakEvenNormal,
+        expShareBreakEvenDiana: petMarket.expShareBreakEvenDiana,
+        combatEpicVsRareBreakEven: petMarket.combatEpicVsRareBreakEven,
+        alchemySpeedVi: petMarket.alchemySpeedVi,
+        petGrowthConfig: petMarket.petGrowthConfig
       },
       tierAnomalies: tierAudit.anomalies.slice(0, 35),
       minionMarket: minionBundle.liveMarket,

@@ -42,7 +42,11 @@ const state = {
   customSuccessRate: null, // null = empirical learning-curve auto, or number 0.40..1.00
   includeRngMeter: true,
   includeKismet: true,
-  includeForagingPets: false,
+  includePetLeveling: false, // Toggle passive 0.28 Pet Growth leveling profit onto Active Methods
+  petSetup: 'endgame', // 'early' | 'endgame' | 'diana' | 'reindeer'
+  petBoostOverride: 'auto', // 'auto' | 'none' | 'all_skills' | 'cretan' | 'rare' | 'epic' | 'heph_urn'
+  includeExpShare: true,
+  includePetSideLoot: true, // Toggle side wood/mineshaft/mob loot on Pet Leveling tab
   shardToolFilter: 'all', // 'all' | 'no_pbh' | 'pbh'
   compoundBuyMode: 'order',
   compoundMinDepth: 2,
@@ -665,10 +669,10 @@ function renderSubTabs() {
           <span>Wiki Tables Only</span>
         </label>
         ${
-          curCat === 'Foraging' || curCat === 'ALL'
-            ? `<label class="checkbox-control" title="Add stacked Foraging Pet Leveling profit (EXP Share) onto Foraging methods">
-                 <input type="checkbox" id="chk-forg-pets" ${state.includeForagingPets ? 'checked' : ''} />
-                 <span>+ Foraging Pet Lvl</span>
+          curCat !== 'Pet Leveling'
+            ? `<label class="checkbox-control" title="Toggle SkyBlock 0.28 passive Pet Leveling profit (Active/Exp Share pets) onto all skill-XP Active Methods (Foraging, Mining, Dungeons, Slayers, Farming, Fishing, Combat)">
+                 <input type="checkbox" id="chk-pet-lvl" ${state.includePetLeveling ? 'checked' : ''} />
+                 <span style="${state.includePetLeveling ? 'color:var(--green); font-weight:600;' : ''}">+ Pet Leveling</span>
                </label>`
             : ''
         }
@@ -685,9 +689,51 @@ function renderSubTabs() {
             : ''
         }
       </div>
+      ${
+        curCat === 'Pet Leveling' || state.includePetLeveling
+          ? `<div class="pet-subbar">
+               <span class="badge badge-gold" style="font-size:10.5px;">0.28 Pet Growth</span>
+               <label class="inline-control" title="Choose your SkyBlock 0.28 Pet Growth profile (Taming + God Pot + Crest + Falcon X + Mayor Diana / Reindeer Chim V)">
+                 <span>Setup</span>
+                 <select id="pet-setup" class="select-sm">
+                   <option value="early" ${state.petSetup === 'early' ? 'selected' : ''}>Midgame (T40 · 52 PG · 1×33% Share)</option>
+                   <option value="endgame" ${state.petSetup === 'endgame' ? 'selected' : ''}>Endgame Optimal (T60 · 77–87 PG · 1×37%)</option>
+                   <option value="diana" ${state.petSetup === 'diana' ? 'selected' : ''}>Mayor Diana (+25 PG · 3×47% Share)</option>
+                   <option value="reindeer" ${state.petSetup === 'reindeer' ? 'selected' : ''}>Diana Reindeer + Chim V (402 PG · 3× Share)</option>
+                 </select>
+               </label>
+               <label class="inline-control" title="Active Pet XP Boost item (Auto Optimal solves exact SkyBlock 0.28 break-even per pet)">
+                 <span>Boost Item</span>
+                 <select id="pet-boost-item" class="select-sm">
+                   <option value="auto" ${state.petBoostOverride === 'auto' ? 'selected' : ''}>Auto Optimal (Break-Even)</option>
+                   <option value="none" ${state.petBoostOverride === 'none' ? 'selected' : ''}>None (+0 PG · 0c)</option>
+                   <option value="all_skills" ${state.petBoostOverride === 'all_skills' ? 'selected' : ''}>All Skills (+10 PG)</option>
+                   <option value="cretan" ${state.petBoostOverride === 'cretan' ? 'selected' : ''}>Cretan Urn (+30 PG)</option>
+                   <option value="rare" ${state.petBoostOverride === 'rare' ? 'selected' : ''}>Rare Skill (+45 PG)</option>
+                   <option value="epic" ${state.petBoostOverride === 'epic' ? 'selected' : ''}>Epic Skill (+60 PG)</option>
+                   <option value="heph_urn" ${state.petBoostOverride === 'heph_urn' ? 'selected' : ''}>Hephaestus Urn (+60 PG · ~61M)</option>
+                 </select>
+               </label>
+               <label class="checkbox-control" title="Include passive Exp Share slot(s) (1×37% normal, 3×47% Diana; auto-equips 2.9M Exp Share Item only when net profit exceeds break-even)">
+                 <input type="checkbox" id="chk-exp-share" ${state.includeExpShare ? 'checked' : ''} />
+                 <span>Exp Share</span>
+               </label>
+               ${
+                 curCat === 'Pet Leveling'
+                   ? `<label class="checkbox-control" title="Include side logs/mineshaft/mob loot alongside pure Pet Leveling Coins/Hr (uncheck for Pure Pet Profit only)">
+                        <input type="checkbox" id="chk-pet-loot" ${state.includePetSideLoot ? 'checked' : ''} />
+                        <span>+ Side Loot</span>
+                      </label>`
+                   : ''
+               }
+               <span class="mono val-muted" style="font-size:11px;">Exp Share Item BE: <strong class="val-gold">${fmtCoins(state.petSetup === 'diana' || state.petSetup === 'reindeer' ? (s?.petMarket?.expShareBreakEvenDiana || 9090000) : (s?.petMarket?.expShareBreakEvenNormal || 7150000))}</strong> · Combat Epic BE: <strong class="val-gold">${fmtCoins(s?.petMarket?.combatEpicVsRareBreakEven || 48500000)}</strong></span>
+             </div>`
+          : ''
+      }
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
         ${db?.paulEzPzActive ? '<span class="badge badge-green">Paul EZPZ +10 Score (Fail Rates Halved!)</span>' : ''}
         <span id="mf-status-badge" class="badge badge-gold">0.27.3 MF: ${curMf}/500 (${(1 + curMf / 100).toFixed(2)}×${state.includeSlayerMfBonus ? ' · +10 Slayer' : ''})</span>
+        ${state.includePetLeveling && curCat !== 'Pet Leveling' ? '<span class="badge badge-green">+0.28 Pet Leveling ON</span>' : ''}
         <span class="badge badge-blue">${wikiCount} Wiki Math Tables</span>
         <span class="badge badge-gold">Kismet: ${fmtCoins(s?.kismetPrice || 1500000)}</span>
         <span class="badge badge-muted">Kuudra T5 Key: ${fmtCoins(s?.kuudraKeys?.['kuudra-t5']?.totalKeyCost || 3170000)}</span>
@@ -701,16 +747,20 @@ function renderSubTabs() {
         b.textContent = `0.27.3 MF: ${v}/500 (${(1 + v / 100).toFixed(2)}×${state.includeSlayerMfBonus ? ' · +10 Slayer' : ''})`;
       }
     };
+    const refreshLive = () => {
+      renderView();
+      if (state.activeDrawerRow) renderDrawerBody();
+    };
     $('dataset-mode').addEventListener('change', (e) => {
       state.datasetMode = e.target.value;
-      renderView();
+      refreshLive();
     });
     $('mf-preset').addEventListener('change', (e) => {
       if (e.target.value !== 'custom') {
         state.magicFind = Number(e.target.value);
         $('mf-input').value = String(state.magicFind);
         syncMfBadge();
-        renderView();
+        refreshLive();
       }
     });
     $('mf-input').addEventListener('input', (e) => {
@@ -720,23 +770,54 @@ function renderSubTabs() {
       state.magicFind = clamped;
       $('mf-preset').value = mfPresets.includes(clamped) ? String(clamped) : 'custom';
       syncMfBadge();
-      renderView();
+      refreshLive();
     });
     $('chk-slayer-mf').addEventListener('change', (e) => {
       state.includeSlayerMfBonus = e.target.checked;
       syncMfBadge();
-      renderView();
+      refreshLive();
     });
     $('chk-wiki-only').addEventListener('change', (e) => {
       state.wikiTablesOnly = e.target.checked;
       renderView();
     });
-    $('pace-select').addEventListener('change', (e) => { state.paceMode = e.target.value; renderView(); });
-    $('exp-select').addEventListener('change', (e) => { state.experienceLevel = e.target.value; renderView(); });
-    $('splus-select').addEventListener('change', (e) => { state.customSuccessRate = e.target.value === 'auto' ? null : Number(e.target.value); renderView(); });
-    $('chk-rng-meter').addEventListener('change', (e) => { state.includeRngMeter = e.target.checked; renderView(); });
-    $('chk-kismet').addEventListener('change', (e) => { state.includeKismet = e.target.checked; renderView(); });
-    if ($('chk-forg-pets')) $('chk-forg-pets').addEventListener('change', (e) => { state.includeForagingPets = e.target.checked; renderView(); });
+    $('pace-select').addEventListener('change', (e) => { state.paceMode = e.target.value; refreshLive(); });
+    $('exp-select').addEventListener('change', (e) => { state.experienceLevel = e.target.value; refreshLive(); });
+    $('splus-select').addEventListener('change', (e) => { state.customSuccessRate = e.target.value === 'auto' ? null : Number(e.target.value); refreshLive(); });
+    $('chk-rng-meter').addEventListener('change', (e) => { state.includeRngMeter = e.target.checked; refreshLive(); });
+    $('chk-kismet').addEventListener('change', (e) => { state.includeKismet = e.target.checked; refreshLive(); });
+    if ($('chk-pet-lvl')) {
+      $('chk-pet-lvl').addEventListener('change', (e) => {
+        state.includePetLeveling = e.target.checked;
+        renderSubTabs();
+        refreshLive();
+      });
+    }
+    if ($('pet-setup')) {
+      $('pet-setup').addEventListener('change', (e) => {
+        state.petSetup = e.target.value;
+        renderSubTabs();
+        refreshLive();
+      });
+    }
+    if ($('pet-boost-item')) {
+      $('pet-boost-item').addEventListener('change', (e) => {
+        state.petBoostOverride = e.target.value;
+        refreshLive();
+      });
+    }
+    if ($('chk-exp-share')) {
+      $('chk-exp-share').addEventListener('change', (e) => {
+        state.includeExpShare = e.target.checked;
+        refreshLive();
+      });
+    }
+    if ($('chk-pet-loot')) {
+      $('chk-pet-loot').addEventListener('change', (e) => {
+        state.includePetSideLoot = e.target.checked;
+        refreshLive();
+      });
+    }
     if ($('pbh-filter')) $('pbh-filter').addEventListener('change', (e) => { state.shardToolFilter = e.target.value; renderView(); });
   } else if (tab === 'compound') {
     const isForgeMode = state.subTab.compound === 'forge';
@@ -1902,6 +1983,298 @@ function calcRngMeterClient(rawBaseProb, requiredXp, xpPerRun, mfMult = 1) {
   };
 }
 
+const PET_GROWTH_SETUPS_CLIENT = {
+  early: { key: 'early', label: 'Midgame (T40 · 52 PG · 1×33% Share)', basePg: 52, falconPg: 5, shareSlots: 1, baseShareRate: 0.18, itemShareBonus: 0.15, isReindeerEngine: false },
+  endgame: { key: 'endgame', label: 'Endgame Optimal (T60 · 77–87 PG · 1×37%)', basePg: 77, falconPg: 10, shareSlots: 1, baseShareRate: 0.22, itemShareBonus: 0.15, isReindeerEngine: false },
+  diana: { key: 'diana', label: 'Mayor Diana (+25 PG · 3×47% Share)', basePg: 102, falconPg: 10, shareSlots: 3, baseShareRate: 0.32, itemShareBonus: 0.15, isReindeerEngine: false },
+  reindeer: { key: 'reindeer', label: 'Diana Reindeer + Chim V (402 PG · 3× Share)', basePg: 402, falconPg: 0, shareSlots: 3, baseShareRate: 0.32, itemShareBonus: 0.15, isReindeerEngine: true }
+};
+
+function getBoostOptionsForSkillClient(skill, itemPrices) {
+  const ip = itemPrices || {};
+  const opts = [
+    { key: 'none', name: 'None (+0 PG)', pg: 0, cost: 0 },
+    { key: 'all_skills', name: 'All Skills (+10 PG)', pg: 10, cost: ip.allSkills || 55000 },
+    { key: 'cretan', name: 'Cretan Urn (+30 PG)', pg: 30, cost: ip.cretanUrn || 245000 }
+  ];
+  if (skill === 'Combat') {
+    opts.push({ key: 'common', name: 'Common Combat (+15 PG)', pg: 15, cost: ip.combatCommon || 30000 });
+    opts.push({ key: 'rare', name: 'Rare Combat (+45 PG)', pg: 45, cost: ip.combatRare || 325000 });
+    opts.push({ key: 'epic', name: 'Epic Combat (+60 PG)', pg: 60, cost: ip.combatEpic || 3250000 });
+  } else if (skill === 'Foraging') {
+    opts.push({ key: 'common', name: 'Common Foraging (+15 PG)', pg: 15, cost: ip.foragingCommon || 15000 });
+    opts.push({ key: 'epic', name: 'Epic Foraging (+60 PG)', pg: 60, cost: ip.foragingEpic || 201000 });
+  } else if (skill === 'Mining') {
+    opts.push({ key: 'common', name: 'Common Mining (+15 PG)', pg: 15, cost: ip.miningCommon || 15000 });
+    opts.push({ key: 'rare', name: 'Rare Mining (+45 PG)', pg: 45, cost: ip.miningRare || 150000 });
+  } else if (skill === 'Farming') {
+    opts.push({ key: 'common', name: 'Common Farming (+15 PG)', pg: 15, cost: ip.farmingCommon || 15000 });
+    opts.push({ key: 'rare', name: 'Rare Farming (+45 PG)', pg: 45, cost: ip.farmingRare || 350000 });
+    opts.push({ key: 'epic', name: 'Epic Farming (+60 PG)', pg: 60, cost: ip.farmingEpic || 950000 });
+  } else if (skill === 'Fishing') {
+    opts.push({ key: 'common', name: 'Common Fishing (+15 PG)', pg: 15, cost: ip.fishingCommon || 15000 });
+    opts.push({ key: 'rare', name: 'Rare Fishing (+45 PG)', pg: 45, cost: ip.fishingRare || 400000 });
+    opts.push({ key: 'epic', name: 'Epic Fishing (+60 PG)', pg: 60, cost: ip.fishingEpic || 3000000 });
+  }
+  opts.push({ key: 'heph_urn', name: 'Hephaestus Urn (+60 PG)', pg: 60, cost: ip.hephUrn || 61500000 });
+  return opts;
+}
+
+function pickOptimalBoostForPetClient(petNetProfit, skill, basePg, itemPrices, overrideKey = 'auto') {
+  const opts = getBoostOptionsForSkillClient(skill, itemPrices);
+  if (overrideKey && overrideKey !== 'auto') {
+    const exact = opts.find((o) => o.key === overrideKey);
+    if (exact) return exact;
+    if (overrideKey === 'epic') return opts.find((o) => o.key === 'rare') || opts.find((o) => o.key === 'cretan') || opts[0];
+    if (overrideKey === 'rare') return opts.find((o) => o.key === 'epic') || opts.find((o) => o.key === 'cretan') || opts[0];
+    return opts[0];
+  }
+  let best = opts[0];
+  let bestScore = -Infinity;
+  for (const o of opts) {
+    const score = (petNetProfit - o.cost) * (1 + (basePg + o.pg) / 100);
+    if (score > bestScore) {
+      bestScore = score;
+      best = o;
+    }
+  }
+  return best;
+}
+
+function buildBoostRoiTableClient(petModel, petEval, petMarket) {
+  const activePet = petModel?.activePet;
+  if (!activePet || !petEval || !petEval.activeSlotAvailable || petEval.setup?.isReindeerEngine) return [];
+  const opts = getBoostOptionsForSkillClient(petModel.grindSkill || 'Combat', petMarket?.boostItemPrices);
+  const g0 = petEval.g0;
+  const derpyMult = state.snapshot?.mayor?.isDerpy ? 1.5 : 1.0;
+
+  const rows = opts.map((o) => {
+    const pgTot = g0 + o.pg;
+    const mult = 1 + pgTot / 100;
+    if (petModel.isAlchemyBurst) {
+      const alch = petModel.alchemyMeta || petMarket?.alchemySpeedVi || { alchWisdom: 115, netCostPerCane: 35000 };
+      const xpPerCane = 45000 * (1 + (alch.alchWisdom || 115) / 100) * mult * derpyMult;
+      const canes = Math.ceil(activePet.xpNeeded / xpPerCane);
+      const brewCost = Math.round(canes * alch.netCostPerCane);
+      const batchNet = activePet.netProfit - o.cost - brewCost;
+      const cph = batchNet * (petEval.batchesHr || 4);
+      return {
+        ...o,
+        pgTot,
+        pgMult: Number(mult.toFixed(2)),
+        petXpHr: Number(((activePet.xpNeeded / 1e6) * (petEval.batchesHr || 4)).toFixed(1)),
+        canes,
+        brewCost,
+        activeCph: cph,
+        isSelected: o.key === petEval.chosenBoost?.key
+      };
+    }
+    const petXpHr = petEval.pXpHr * petEval.mAct * petEval.bAct * mult;
+    const netAfter = activePet.netProfit - o.cost;
+    const cpmx = netAfter / (activePet.xpNeeded / 1e6);
+    const cph = petXpHr * cpmx;
+    return {
+      ...o,
+      pgTot,
+      pgMult: Number(mult.toFixed(2)),
+      petXpHr: Number(petXpHr.toFixed(1)),
+      activeCph: cph,
+      hoursPerPet: Number(((activePet.xpNeeded / 1e6) / Math.max(0.1, petXpHr)).toFixed(1)),
+      isSelected: o.key === petEval.chosenBoost?.key
+    };
+  });
+
+  let bestCph = -Infinity;
+  let bestKey = 'none';
+  for (const r of rows) {
+    if (r.activeCph > bestCph) {
+      bestCph = r.activeCph;
+      bestKey = r.key;
+    }
+  }
+  return rows.map((r) => ({ ...r, isOptimal: r.key === bestKey }));
+}
+
+function evaluatePetModelClient(petModel, petMarket, paceKey = state.paceMode, overrides = {}) {
+  if (!petModel || !petMarket) return null;
+  const setupsMap = petMarket.petGrowthConfig?.setups || PET_GROWTH_SETUPS_CLIENT;
+  const setupKey = overrides.setupKey || state.petSetup || 'endgame';
+  const rawSetup = setupsMap[setupKey] || PET_GROWTH_SETUPS_CLIENT.endgame;
+  const activeSlotAvailable = petModel.activeSlotAvailable !== false;
+  const effectiveSetupKey = !activeSlotAvailable && rawSetup.isReindeerEngine ? 'diana' : setupKey;
+  const setup = setupsMap[effectiveSetupKey] || PET_GROWTH_SETUPS_CLIENT.endgame;
+  const boostOverride = overrides.boostOverride || state.petBoostOverride || 'auto';
+  const useExpShare = overrides.useExpShare !== undefined ? overrides.useExpShare : state.includeExpShare;
+  const includeSideLoot = overrides.includeSideLoot !== undefined ? overrides.includeSideLoot : state.includePetSideLoot;
+  const derpyMult = state.snapshot?.mayor?.isDerpy ? 1.5 : 1.0;
+
+  const grindSkill = petModel.grindSkill || 'Combat';
+  const pXpHr = (petModel.playerXpHr?.[paceKey] ?? petModel.playerXpHr?.pf ?? 2.0) * derpyMult;
+  const g0 = setup.basePg + (grindSkill === 'Combat' ? setup.falconPg : 0);
+  const itemPrices = petMarket.boostItemPrices || {};
+  const expSharePrice = petMarket.expShareItemPrice || 2900000;
+  const expShareBreakEven = Math.round(expSharePrice * ((setup.baseShareRate + setup.itemShareBonus) / setup.itemShareBonus));
+  const activePet = petModel.activePet || null;
+  const sharePet = petModel.sharePet || activePet || null;
+
+  const skillBonusMap = petMarket.petGrowthConfig?.skillBonus || { Mining: 1.5, Fishing: 1.5 };
+  const bAct = petModel.skillBonusActive ?? skillBonusMap[grindSkill] ?? 1.0;
+  const bShare = petModel.skillBonusShare ?? skillBonusMap[grindSkill] ?? 1.0;
+  const mAct = petModel.matchActive ?? 1.0;
+  const mShare = petModel.matchShare ?? 1.0;
+
+  let chosenBoost = { key: 'none', name: 'None (+0 PG)', pg: 0, cost: 0 };
+  let pgActive = g0;
+  let activePetXpHr = 0;
+  let activeCph = 0;
+  let activeHoursPerPet = 0;
+  let activeCpmx = 0;
+
+  if (petModel.isAlchemyBurst && activePet) {
+    const alch = petModel.alchemyMeta || petMarket.alchemySpeedVi || { alchWisdom: 115, netCostPerCane: 35000, eCanePrice: 52500 };
+    const isReindeerAlch = Boolean(setup.isReindeerEngine && activeSlotAvailable);
+    chosenBoost = isReindeerAlch
+      ? { key: 'reindeer', name: 'Reindeer + Heph Relic + Chim V', pg: 0, cost: 0 }
+      : pickOptimalBoostForPetClient(activePet.netProfit, 'Alchemy', g0, itemPrices, boostOverride);
+    pgActive = g0 + chosenBoost.pg;
+    const pgMult = 1 + pgActive / 100;
+    const xpPerCane = 45000 * (1 + (alch.alchWisdom || 115) / 100) * pgMult * derpyMult;
+    const canesPerPet = Math.ceil(activePet.xpNeeded / xpPerCane);
+    const brewCost = canesPerPet * alch.netCostPerCane;
+    const batchesHr = petModel.batchesPerHr?.[paceKey] ?? 4.0;
+    const activeBatchNet = isReindeerAlch ? 0 : activePet.netProfit - chosenBoost.cost - brewCost;
+
+    let shareBatchNet = 0;
+    let shareRate = setup.baseShareRate;
+    let useShareItem = false;
+    let shareCpmx = 0;
+    if (useExpShare && sharePet) {
+      const rItem = setup.baseShareRate + setup.itemShareBonus;
+      useShareItem = sharePet.netProfit > expShareBreakEven;
+      shareRate = useShareItem ? rItem : setup.baseShareRate;
+      const shNet = useShareItem ? Math.max(0, sharePet.netProfit - expSharePrice) : sharePet.netProfit;
+      shareCpmx = Math.round(shNet / (sharePet.xpNeeded / 1e6));
+      const grossShareBatch = shNet * shareRate * setup.shareSlots * (activePet.xpNeeded / sharePet.xpNeeded);
+      shareBatchNet = isReindeerAlch ? grossShareBatch - brewCost : grossShareBatch;
+    }
+
+    activeCph = Math.max(0, activeBatchNet * batchesHr);
+    const shareCph = Math.max(0, shareBatchNet * batchesHr);
+    const purePetCph = Math.max(0, (activeBatchNet + shareBatchNet) * batchesHr);
+
+    return {
+      setupKey,
+      effectiveSetupKey,
+      setup,
+      reindeerFallback: effectiveSetupKey !== setupKey,
+      g0,
+      pgActive,
+      pgMult: Number(pgMult.toFixed(2)),
+      pXpHr: Number(pXpHr.toFixed(2)),
+      bAct,
+      mAct,
+      bShare,
+      mShare,
+      activeSlotAvailable,
+      chosenBoost,
+      activePet,
+      sharePet,
+      activePetXpHr: Number(((activePet.xpNeeded / 1e6) * batchesHr).toFixed(1)),
+      shareXpHrTotal: Number(((activePet.xpNeeded / 1e6) * batchesHr * shareRate * (useExpShare ? setup.shareSlots : 0)).toFixed(1)),
+      activeHoursPerPet: Number((1 / Math.max(0.1, batchesHr)).toFixed(2)),
+      activeCpmx: isReindeerAlch ? 0 : Math.round(activeBatchNet / (activePet.xpNeeded / 1e6)),
+      shareCpmx,
+      activeCph,
+      shareCph,
+      shareSlots: useExpShare ? setup.shareSlots : 0,
+      shareRatePct: Math.round(shareRate * 100),
+      useShareItem,
+      expSharePrice,
+      expShareBreakEven,
+      brewCostPerPet: Math.round(brewCost),
+      canesPerPet,
+      batchesHr,
+      isAlchemyBurst: true,
+      purePetCph,
+      sideLootCph: 0,
+      totalCph: purePetCph
+    };
+  }
+
+  if (setup.isReindeerEngine && activeSlotAvailable) {
+    chosenBoost = { key: 'reindeer', name: 'Reindeer + Heph Relic + Chim V', pg: 0, cost: 0 };
+    pgActive = g0;
+    activeCph = 0;
+  } else if (activeSlotAvailable && activePet) {
+    chosenBoost = pickOptimalBoostForPetClient(activePet.netProfit, grindSkill, g0, itemPrices, boostOverride);
+    pgActive = g0 + chosenBoost.pg;
+  }
+
+  const pgMult = 1 + pgActive / 100;
+  activePetXpHr = pXpHr * mAct * bAct * pgMult;
+
+  if (!setup.isReindeerEngine && activeSlotAvailable && activePet) {
+    const activeNet = Math.max(0, activePet.netProfit - chosenBoost.cost);
+    activeCpmx = Math.round(activeNet / (activePet.xpNeeded / 1e6));
+    activeCph = activePetXpHr * activeCpmx;
+    activeHoursPerPet = (activePet.xpNeeded / 1e6) / Math.max(0.1, activePetXpHr);
+  }
+
+  let shareCph = 0;
+  let shareRate = setup.baseShareRate;
+  let useShareItem = false;
+  let shareXpHrTotal = 0;
+  let shareCpmx = 0;
+  if (useExpShare && sharePet) {
+    const rItem = setup.baseShareRate + setup.itemShareBonus;
+    useShareItem = sharePet.netProfit > expShareBreakEven;
+    shareRate = useShareItem ? rItem : setup.baseShareRate;
+    const shareNet = useShareItem ? Math.max(0, sharePet.netProfit - expSharePrice) : sharePet.netProfit;
+    shareCpmx = Math.round(shareNet / (sharePet.xpNeeded / 1e6));
+    const shareXpPerSlot = pXpHr * mShare * bShare * pgMult * shareRate;
+    shareXpHrTotal = shareXpPerSlot * setup.shareSlots;
+    shareCph = shareXpHrTotal * shareCpmx;
+  }
+
+  const purePetCph = activeCph + shareCph;
+  const sideLootCph = includeSideLoot ? (petModel.extraLootHr || 0) : 0;
+
+  return {
+    setupKey,
+    effectiveSetupKey,
+    setup,
+    reindeerFallback: effectiveSetupKey !== setupKey,
+    g0,
+    pgActive,
+    pgMult: Number(pgMult.toFixed(2)),
+    pXpHr: Number(pXpHr.toFixed(2)),
+    bAct,
+    mAct,
+    bShare,
+    mShare,
+    activeSlotAvailable,
+    chosenBoost,
+    activePet,
+    sharePet,
+    activePetXpHr: Number(activePetXpHr.toFixed(1)),
+    shareXpHrTotal: Number(shareXpHrTotal.toFixed(1)),
+    activeHoursPerPet: Number(activeHoursPerPet.toFixed(2)),
+    activeCpmx,
+    shareCpmx,
+    activeCph,
+    shareCph,
+    shareSlots: useExpShare ? setup.shareSlots : 0,
+    shareRatePct: Math.round(shareRate * 100),
+    useShareItem,
+    expSharePrice,
+    expShareBreakEven,
+    isAlchemyBurst: false,
+    purePetCph,
+    sideLootCph,
+    totalCph: purePetCph + sideLootCph
+  };
+}
+
 function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode) {
   const emp = t.empirical;
   const wm = emp?.wikiMath || null;
@@ -1913,10 +2286,64 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
   const mfMult = 1 + effMf / 100;
   const isMfAffected = Boolean(wm ? wm.mfAffected : mfInfo.affected);
   const hasPartialMf = Boolean(wm && !wm.mfAffected && wm.mfScalableBaseEv > 0);
+  const petMarket = state.snapshot?.petMarket || null;
+
+  // Case A: Primary Pet Leveling Task (driven live by SkyBlock 0.28 Pet Growth math)
+  if (emp?.petModel && petMarket) {
+    const petEval = evaluatePetModelClient(emp.petModel, petMarket, paceKey, {
+      includeSideLoot: state.includePetSideLoot
+    });
+    const cph = petEval ? petEval.totalCph : pObj?.coinsPerHour || t.coinsPerHour;
+    const cycleText = petEval
+      ? petEval.isAlchemyBurst
+        ? `${petEval.batchesHr} batches/h · ${petEval.canesPerPet} canes`
+        : petEval.setup?.isReindeerEngine
+        ? `${petEval.shareXpHrTotal}M Share XP/h · 402 PG`
+        : `${petEval.activePetXpHr}M Pet XP/h · ${petEval.pgActive} PG`
+      : pObj?.cycleLabel || '—';
+
+    return {
+      cph,
+      baseMethodCph: cph,
+      communityCph: cph,
+      hybridCph: null,
+      pureWikiCph: null,
+      activeDatasetUsed: 'community',
+      hasWiki: false,
+      deltaHybridVsCommPct: null,
+      effMf,
+      slayerBonus,
+      mfMult,
+      isMfAffected: false,
+      hasPartialMf: false,
+      evPerUnit: petEval?.activeCpmx || 0,
+      commEv: petEval?.activeCpmx || 0,
+      wikiGrossEv: 0,
+      wikiNetEv: 0,
+      wikiFullEv: 0,
+      liveMeterFullEv: 0,
+      liveMeterBoost: null,
+      liveKismetEv: 0,
+      feeDrain: 0,
+      rate: petEval ? (petEval.isAlchemyBurst ? petEval.batchesHr : petEval.activePetXpHr) : 0,
+      hybridRate: 0,
+      theoRate: 0,
+      sPct: 100,
+      dragPct: 0,
+      cycleLabel: cycleText,
+      cycleText,
+      isPetTask: true,
+      petEval,
+      passivePetEval: null,
+      passivePetBonusHr: 0,
+      petBonusAdded: 0
+    };
+  }
 
   if (!pObj) {
     return {
       cph: t.coinsPerHour,
+      baseMethodCph: t.coinsPerHour,
       communityCph: t.coinsPerHour,
       hybridCph: null,
       pureWikiCph: null,
@@ -1931,13 +2358,17 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
       sPct: 100,
       dragPct: 0,
       cycleLabel: '—',
-      cycleText: '—'
+      cycleText: '—',
+      isPetTask: false,
+      petEval: null,
+      passivePetEval: null,
+      passivePetBonusHr: 0,
+      petBonusAdded: 0
     };
   }
 
   const useMeter = state.includeRngMeter;
   const useKismet = state.includeKismet;
-  const addForagingPets = state.includeForagingPets && t.category === 'Foraging' && emp?.foragingPetBonusHr > 0;
 
   let baseCommCph = pObj.coinsPerHour;
   let rate = pObj.ratePerHour;
@@ -1976,8 +2407,6 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
     rate = Number(effSPlus.toFixed(2));
     sPct = Math.round(p * 100);
     cycleLabel = fmtSec(tOk);
-  } else if (addForagingPets) {
-    baseCommCph += emp.foragingPetBonusHr;
   }
 
   // Apply relative post-0.27.3 Magic Find adjustment to Community Telemetry on MF-affected tasks
@@ -2024,6 +2453,14 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
     pureWikiCph = Math.max(0, wikiFullEv * theoRate);
   }
 
+  // Case B: Toggleable Passive 0.28 Pet Leveling Overlay for all skill-XP Active Methods
+  const passivePetEval =
+    emp?.passivePetXp && petMarket
+      ? evaluatePetModelClient(emp.passivePetXp, petMarket, paceKey, { includeSideLoot: false })
+      : null;
+  const passivePetBonusHr = passivePetEval ? Math.round(passivePetEval.purePetCph) : 0;
+  const petBonusAdded = state.includePetLeveling && passivePetBonusHr > 0 ? passivePetBonusHr : 0;
+
   const hasWiki = Boolean(wm);
   const activeDatasetUsed =
     state.datasetMode === 'hybrid' && hasWiki
@@ -2032,12 +2469,13 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
       ? 'wiki'
       : 'community';
 
-  const cph =
+  const baseMethodCph =
     activeDatasetUsed === 'hybrid'
       ? hybridCph
       : activeDatasetUsed === 'wiki'
       ? pureWikiCph
       : communityCph;
+  const cph = baseMethodCph + petBonusAdded;
 
   const deltaHybridVsCommPct =
     hasWiki && communityCph > 100000 ? Number((((hybridCph - communityCph) / communityCph) * 100).toFixed(1)) : null;
@@ -2059,6 +2497,7 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
 
   return {
     cph,
+    baseMethodCph,
     communityCph,
     hybridCph,
     pureWikiCph,
@@ -2085,7 +2524,12 @@ function recalcWithSuccessOverride(t, pObj, overrideP, paceKey = state.paceMode)
     sPct: activeDatasetUsed === 'wiki' ? 100 : sPct,
     dragPct: activeDatasetUsed === 'wiki' ? 0 : dragPct,
     cycleLabel,
-    cycleText
+    cycleText,
+    isPetTask: false,
+    petEval: null,
+    passivePetEval,
+    passivePetBonusHr,
+    petBonusAdded
   };
 }
 
@@ -2234,26 +2678,38 @@ function renderGameplay(s, el) {
           <span class="bench-sub">Logs/Gifts/Coupons scale with HOTF 7–8 Sweep (max 1400) &amp; Fortune (max 2076) · Not MF-affected</span>
         </div>
         <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">
-          <strong>YouTuber / ForagingStats Insight:</strong> Raw Fig/Mangrove/Helix drops earn ~18–34M/hr on maxed setups, while stacking <strong>12–15M Foraging XP/hr</strong> into EXP Share pets${bp ? ` (top live: <strong class="val-gold">${esc(bp.name)} @ ${fmtCoins(bp.safeCoinsPerMillionXp)}/1M XP</strong>)` : ''} adds another <strong>+20–35M/hr</strong>! Toggle <em>"+ Foraging Pet Lvl"</em> above to compare.
+          <strong>SkyBlock 0.28 Pet Growth Synergy:</strong> Raw Fig/Mangrove/Helix drops earn ~18–34M/hr on maxed setups, while stacking <strong>10.5–15M Foraging XP/hr</strong> with Epic Foraging Boost (+60 PG · ~201k) + Exp Share${bp ? ` (top live: <strong class="val-gold">${esc(bp.name)} @ ${fmtCoins(bp.netCpmxOptimal || bp.safeCoinsPerMillionXp)}/1M XP</strong>)` : ''} adds huge passive hourly profit! Toggle <em>"+ Pet Leveling"</em> above to add it live.
         </div>
       </div>
     `;
   } else if (cat === 'Pet Leveling' && s.petMarket?.pets?.length) {
+    const pm = s.petMarket;
+    const activeSetupObj = pm.petGrowthConfig?.setups?.[state.petSetup] || PET_GROWTH_SETUPS_CLIENT[state.petSetup] || PET_GROWTH_SETUPS_CLIENT.endgame;
+    const topPets = pm.pets.slice(0, 8);
     stripHtml = `
       <div class="bench-strip">
         <div class="bench-head">
-          <span class="bench-title">Live Pet Leveling Market (SkyHelperBot Lv.1/100 → Max BIN Spreads · 0.28 Pet Growth Era)</span>
-          <span class="bench-sub">Grounded in 2025/2026 YouTuber XP logs (Foraging, Glacite Comms, Flares/Ghosts, M6 Giants)</span>
+          <span class="bench-title">SkyBlock 0.28 Pet Growth Market (Unskinned Liquid BIN Spreads · Full 2–3.5% BIN Tax)</span>
+          <span class="bench-sub">Setup: <strong class="val-gold">${esc(activeSetupObj.label)}</strong> · Side Loot: <strong class="${state.includePetSideLoot ? 'val-green' : 'val-muted'}">${state.includePetSideLoot ? 'Included' : 'Pure Pet Profit Only'}</strong></span>
+        </div>
+        <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px; display:flex; flex-wrap:wrap; gap:6px 14px;">
+          <span><strong>Mining &amp; Fishing:</strong> 1.5× Pet XP</span>
+          <span><strong>Combat Epic (+60) vs Rare (+45) BE:</strong> <span class="mono val-gold">&gt;${fmtCoins(pm.combatEpicVsRareBreakEven || 48500000)}</span> net</span>
+          <span><strong>Exp Share Item (${fmtCoins(pm.expShareItemPrice || 2900000)}) BE:</strong> <span class="mono val-gold">${fmtCoins(pm.expShareBreakEvenNormal || 7150000)}</span> (Normal) / <span class="mono val-gold">${fmtCoins(pm.expShareBreakEvenDiana || 9090000)}</span> (Diana)</span>
+          ${pm.alchemySpeedVi ? `<span><strong>Alchemy Speed VI Brew:</strong> <span class="mono val-green">${fmtCoins(pm.alchemySpeedVi.brewCostPerLv100Pet)}</span>/Lv.100 (${pm.alchemySpeedVi.canesPerLv100Pet} canes)</span>` : ''}
         </div>
         <div class="bench-grid" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr));">
-          ${s.petMarket.pets
-            .slice(0, 6)
+          ${topPets
             .map(
               (p) => `
             <div class="bench-card">
-              <div class="bench-floor"><span>${esc(p.name)}</span><span class="badge badge-green">${esc(p.skill)}</span></div>
-              <div class="bench-metric"><strong class="val-gold">${fmtCoins(p.safeCoinsPerMillionXp)}</strong> <span class="val-muted">/ 1M XP</span></div>
-              <div style="font-size:10.5px; color:var(--text-muted);">L${p.loLvl} ${fmtCoins(p.buyPrice)} → L${p.hiLvl} ${fmtCoins(p.sellPrice)} (+${fmtCoins(p.netProfit)} net)</div>
+              <div class="bench-floor">
+                <span>${esc(p.name)}</span>
+                <span class="badge ${p.liquidity === 'High' ? 'badge-green' : p.liquidity === 'Medium' ? 'badge-blue' : 'badge-amber'}" style="font-size:10px;">${esc(p.skill)}</span>
+              </div>
+              <div class="bench-metric"><strong class="val-gold">${fmtCoins(p.netCpmxOptimal || p.safeCoinsPerMillionXp)}</strong> <span class="val-muted">/ 1M XP</span></div>
+              <div style="font-size:10.5px; color:var(--text-muted);">L${p.loLvl} ${fmtCoins(p.buyPrice)} → L${p.hiLvl} ${fmtCoins(p.sellPrice)} (−${p.ahTaxPct || 3}% tax = +${fmtCoins(p.netProfit)})</div>
+              <div style="font-size:10px; color:var(--text-secondary); margin-top:2px;">Boost: <strong>${esc((p.optimalBoost?.name || 'Optimal').split(' (')[0])}</strong> · ${p.useExpShareNormal ? '<span class="val-green">Exp Share +EV</span>' : '<span class="val-muted">Free Share Only</span>'}</div>
             </div>
           `
             )
@@ -2295,6 +2751,16 @@ function renderGameplay(s, el) {
     const emp = t.empirical || {};
     const adj = t.adjMeta;
     const out = [];
+    if (adj.isPetTask && adj.petEval) {
+      out.push(`<span class="badge badge-gold" style="font-size:10px;" title="SkyBlock 0.28 Pet Growth additive multiplier">${adj.petEval.pgActive} PG (${adj.petEval.pgMult.toFixed(2)}×)</span>`);
+      out.push(`<span class="badge badge-green" style="font-size:10px;" title="Optimal/Selected 0.28 Boost Item">${esc(adj.petEval.chosenBoost.name.split(' (')[0])}</span>`);
+      if (adj.petEval.isAlchemyBurst) {
+        out.push(`<span class="badge badge-amber" style="font-size:10px;" title="Burst arbitrage strictly capped by AH Lv.100 pet daily volume">AH Vol Capped</span>`);
+      } else if (adj.petEval.shareSlots > 0) {
+        out.push(`<span class="badge badge-blue" style="font-size:10px;">${adj.petEval.shareSlots}×${adj.petEval.shareRatePct}% Share</span>`);
+      }
+      return out.join(' ');
+    }
     if (adj.hasWiki) {
       if (adj.activeDatasetUsed === 'hybrid') {
         out.push(`<span class="badge badge-gold" style="font-size:10px;" title="Empirical kill/clear rates × Post-0.27.3/0.28 Wiki Drop Table">Hybrid</span>`);
@@ -2331,8 +2797,10 @@ function renderGameplay(s, el) {
     if (emp.tierAdjustments?.length) {
       out.push(`<span class="badge badge-gold" style="font-size:10px;" title="Illogical lower-tier book prices capped at ≤ 0.5× higher tier">Tier Guard</span>`);
     }
-    if (emp.foragingPetBonusHr > 0 && !state.includeForagingPets) {
-      out.push(`<span class="badge badge-green" style="font-size:10px;">+${fmtCoins(emp.foragingPetBonusHr)}/h w/ Pets</span>`);
+    if (adj.petBonusAdded > 0) {
+      out.push(`<span class="badge badge-green" style="font-size:10px;" title="Passive 0.28 Pet Leveling stacked onto hourly profit">+Pets Active</span>`);
+    } else if (!state.includePetLeveling && adj.passivePetBonusHr >= 400000) {
+      out.push(`<span class="badge badge-green" style="font-size:10px;" title="Check + Pet Leveling above to stack this SkyBlock 0.28 Pet Growth bonus">+${fmtCoins(adj.passivePetBonusHr)}/h w/ Pets</span>`);
     }
     return out.join(' ');
   };
@@ -2356,18 +2824,26 @@ function renderGameplay(s, el) {
             .map((t, i) => {
               const adj = t.adjMeta;
               let altLine = '';
-              if (adj.hasWiki) {
-                if (state.datasetMode === 'community') {
-                  altLine = `<span style="font-size:10.5px; color:var(--blue);">Hybrid: ${fmtCoins(adj.hybridCph)}/h</span>`;
-                } else {
-                  altLine = `<span style="font-size:10.5px; color:var(--text-muted);">Comm: ${fmtCoins(adj.communityCph)}/h</span>`;
+              if (adj.isPetTask && adj.petEval) {
+                const pe = adj.petEval;
+                altLine = `<span style="font-size:10.5px; color:var(--text-muted);">Pure: ${fmtCoins(pe.purePetCph)}/h${pe.sideLootCph > 0 ? ` · Loot: +${fmtCoins(pe.sideLootCph)}/h` : ''}</span>`;
+              } else {
+                if (adj.petBonusAdded > 0) {
+                  altLine += `<span style="font-size:10.5px; color:var(--green);">+${fmtCoins(adj.petBonusAdded)}/h pets</span>`;
+                }
+                if (adj.hasWiki) {
+                  if (state.datasetMode === 'community') {
+                    altLine += `<span style="font-size:10.5px; color:var(--blue);">Hybrid: ${fmtCoins(adj.hybridCph + adj.petBonusAdded)}/h</span>`;
+                  } else {
+                    altLine += `<span style="font-size:10.5px; color:var(--text-muted);">Comm: ${fmtCoins(adj.communityCph + adj.petBonusAdded)}/h</span>`;
+                  }
                 }
               }
               return `
             <tr data-idx="${i}">
               <td class="mono val-muted">${i + 1}</td>
               <td>
-                <div class="item-cell" style="max-width:255px;">
+                <div class="item-cell" style="max-width:236px;">
                   <span class="item-title">${esc(t.name)}</span>
                   <span class="item-sub">${esc(t.where || t.island)}${t.warp ? ` · <span class="mono">${esc(t.warp)}</span>` : ''} ${renderMethodTags(t)}</span>
                 </div>
@@ -2406,18 +2882,40 @@ function renderGameplay(s, el) {
         t.drops[0]?.itemTag || null,
         t.playbook,
         [
-          { label: `${dsLabel} (${paceLabel})`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
+          { label: adj.isPetTask ? `Total (${paceLabel})` : `${dsLabel}${adj.petBonusAdded > 0 ? '+Pets' : ''} (${paceLabel})`, val: `${fmtCoins(t.adjCph)}/hr`, cls: 'val-gold' },
           {
-            label: adj.isMfAffected ? '0.27.3 Magic Find' : t.empirical?.supportsSuccessOverride ? 'Clear / S+ Rate' : 'Active Rate',
-            val: adj.isMfAffected
+            label: adj.isPetTask
+              ? '0.28 Pet Growth'
+              : adj.isMfAffected
+              ? '0.27.3 Magic Find'
+              : t.empirical?.supportsSuccessOverride
+              ? 'Clear / S+ Rate'
+              : 'Active Rate',
+            val: adj.isPetTask && adj.petEval
+              ? `${adj.petEval.pgActive} PG (${adj.petEval.pgMult.toFixed(2)}×)`
+              : adj.isMfAffected
               ? `${adj.effMf} MF (${adj.mfMult.toFixed(2)}×)`
               : t.empirical?.supportsSuccessOverride
               ? `${adj.sPct}% (−${adj.dragPct}% drag)`
               : adj.cycleText
           },
           {
-            label: adj.hasWiki ? 'Community Telemetry' : t.empirical?.keyCostPerRun > 0 ? 'Kuudra Key / Clear' : t.empirical?.kismet ? 'Kismet Reroll' : 'Tracked Sample',
-            val: adj.hasWiki
+            label: adj.isPetTask
+              ? 'Pure Pet Profit'
+              : adj.petBonusAdded > 0
+              ? 'Passive Pet Bonus'
+              : adj.hasWiki
+              ? 'Community Telemetry'
+              : t.empirical?.keyCostPerRun > 0
+              ? 'Kuudra Key / Clear'
+              : t.empirical?.kismet
+              ? 'Kismet Reroll'
+              : 'Tracked Sample',
+            val: adj.isPetTask && adj.petEval
+              ? `${fmtCoins(adj.petEval.purePetCph)}/hr`
+              : adj.petBonusAdded > 0
+              ? `+${fmtCoins(adj.petBonusAdded)}/hr`
+              : adj.hasWiki
               ? `${fmtCoins(adj.communityCph)}/hr`
               : t.empirical?.keyCostPerRun > 0
               ? `−${fmtCoins(t.empirical.keyCostPerRun)}`
@@ -2867,21 +3365,49 @@ function renderDrawerBody() {
   const curDsLabel = dsLabels[state.datasetMode] || 'Hybrid';
   const curPaceLabel = paceLabels[state.paceMode] || 'Realistic / PF';
 
-  // Refresh top drawer stats live when switching datasets inside the drawer
+  // Refresh top drawer stats live when switching datasets or 0.28 Pet Growth toggles inside the drawer
   const drawerStats = liveTask && liveAdj
     ? [
-        { label: `${curDsLabel} (${curPaceLabel})`, val: `${fmtCoins(liveAdj.cph)}/hr`, cls: 'val-gold' },
         {
-          label: liveAdj.isMfAffected ? '0.27.3 Magic Find' : empD?.supportsSuccessOverride ? 'Clear / S+ Rate' : 'Active Rate',
-          val: liveAdj.isMfAffected
+          label: liveAdj.isPetTask
+            ? `Total (${curPaceLabel})`
+            : `${curDsLabel}${liveAdj.petBonusAdded > 0 ? '+Pets' : ''} (${curPaceLabel})`,
+          val: `${fmtCoins(liveAdj.cph)}/hr`,
+          cls: 'val-gold'
+        },
+        {
+          label: liveAdj.isPetTask
+            ? '0.28 Pet Growth'
+            : liveAdj.isMfAffected
+            ? '0.27.3 Magic Find'
+            : empD?.supportsSuccessOverride
+            ? 'Clear / S+ Rate'
+            : 'Active Rate',
+          val: liveAdj.isPetTask && liveAdj.petEval
+            ? `${liveAdj.petEval.pgActive} PG (${liveAdj.petEval.pgMult.toFixed(2)}×)`
+            : liveAdj.isMfAffected
             ? `${liveAdj.effMf} MF (${liveAdj.mfMult.toFixed(2)}×)`
             : empD?.supportsSuccessOverride
             ? `${liveAdj.sPct}% (−${liveAdj.dragPct}% drag)`
             : liveAdj.cycleText
         },
         {
-          label: liveAdj.hasWiki ? 'Community Telemetry' : empD?.keyCostPerRun > 0 ? 'Kuudra Key / Clear' : empD?.kismet ? 'Kismet Reroll' : 'Tracked Sample',
-          val: liveAdj.hasWiki
+          label: liveAdj.isPetTask
+            ? 'Pure Pet Profit'
+            : liveAdj.petBonusAdded > 0
+            ? 'Passive Pet Bonus'
+            : liveAdj.hasWiki
+            ? 'Community Telemetry'
+            : empD?.keyCostPerRun > 0
+            ? 'Kuudra Key / Clear'
+            : empD?.kismet
+            ? 'Kismet Reroll'
+            : 'Tracked Sample',
+          val: liveAdj.isPetTask && liveAdj.petEval
+            ? `${fmtCoins(liveAdj.petEval.purePetCph)}/hr`
+            : liveAdj.petBonusAdded > 0
+            ? `+${fmtCoins(liveAdj.petBonusAdded)}/hr`
+            : liveAdj.hasWiki
             ? `${fmtCoins(liveAdj.communityCph)}/hr`
             : empD?.keyCostPerRun > 0
             ? `−${fmtCoins(empD.keyCostPerRun)}`
@@ -2889,7 +3415,8 @@ function renderDrawerBody() {
             ? empD.kismet.isProfitable
               ? `+${fmtCoins(empD.kismet.netEvPerRun)}/S+`
               : 'Skip (−EV)'
-            : `${liveTask.contributors || 0}p (${(liveTask.communityTrackedHours || 0).toFixed(0)}h)`
+            : `${liveTask.contributors || 0}p (${(liveTask.communityTrackedHours || 0).toFixed(0)}h)`,
+          cls: liveAdj.petBonusAdded > 0 || liveAdj.isPetTask ? 'val-green' : ''
         }
       ]
     : row.stats || [];
@@ -3269,6 +3796,113 @@ function renderDrawerBody() {
     `;
   }
 
+  // SkyBlock 0.28 Pet Growth, Boost Item Break-Even & Exp Share Math Card
+  const activePetModel = empD?.petModel || empD?.passivePetXp || null;
+  const activePetEval = liveAdj?.petEval || liveAdj?.passivePetEval || null;
+  if (activePetModel && activePetEval) {
+    const pm = state.snapshot?.petMarket || {};
+    const pe = activePetEval;
+    const isPrimaryPet = Boolean(empD?.petModel);
+    const ap = pe.activePet;
+    const sp = pe.sharePet;
+    const boostRows = buildBoostRoiTableClient(activePetModel, pe, pm);
+    const formulaEqStr = pe.isAlchemyBurst
+      ? `${pe.batchesHr} batches/h × (${pe.canesPerPet} canes = −${fmtCoins(pe.brewCostPerPet)}/pet) → ${fmtCoins(pe.activeCph)}/h active + ${fmtCoins(pe.shareCph)}/h Exp Share = ${fmtCoins(pe.purePetCph)}/hr`
+      : pe.setup?.isReindeerEngine && pe.activeSlotAvailable
+      ? `Reindeer + Heph Relic + Chim V (402 PG = 5.02×) → ${pe.shareSlots}×${pe.shareRatePct}% Exp Share (${pe.shareXpHrTotal}M XP/h) = +${fmtCoins(pe.purePetCph)}/hr pure`
+      : pe.activeSlotAvailable && ap
+      ? `${pe.pXpHr}M ${activePetModel.grindSkill} XP/h × ${(pe.mAct * pe.bAct).toFixed(2).replace(/\.00$/, '')}× × ${pe.pgMult.toFixed(2)}× (${pe.pgActive} PG) = ${pe.activePetXpHr}M Pet XP/h → +${fmtCoins(pe.purePetCph)}/hr`
+      : `Passive Exp Share (${pe.pXpHr}M ${activePetModel.grindSkill} XP/h${pe.bShare > 1 ? ` × ${pe.bShare}×` : ''} × ${pe.pgMult.toFixed(2)}× PG × ${pe.shareSlots}×${pe.shareRatePct}%) = +${fmtCoins(pe.purePetCph)}/hr`;
+
+    deepIntelHtml += `
+      <div class="drawer-section">
+        <div class="tree-header-row">
+          <h3>SkyBlock 0.28 Pet Growth, Boost Break-Even &amp; Exp Share Math</h3>
+          ${
+            !isPrimaryPet
+              ? `<button type="button" class="pill-tab ${state.includePetLeveling ? 'active' : ''}" data-pet-toggle="1" style="padding:3px 9px; font-size:11px;">+ Pet Leveling: ${state.includePetLeveling ? 'ON (+' + fmtCoins(pe.purePetCph) + '/h)' : 'OFF (Click to Add)'}</button>`
+              : `<span class="badge badge-gold" style="font-size:10px;">${esc(pe.setup?.label || state.petSetup)}</span>`
+          }
+        </div>
+        <div class="formula-card" style="border-left-color: var(--green); padding: 10px 12px;">
+          <div class="formula-eq" style="color:var(--green);">${esc(formulaEqStr)}</div>
+          <ul class="formula-list">
+            <li><strong>Active Setup:</strong> ${esc(pe.setup?.label || state.petSetup)} (Base <span class="mono">G₀ = ${pe.g0} PG</span> → Total <span class="mono">${pe.pgActive} PG = ${pe.pgMult.toFixed(2)}×</span>)${pe.reindeerFallback ? ' — <em>Reindeer Chim V requires the active pet slot, so passive Exp Share falls back to Mayor Diana 3×47% while wearing your main gear pet.</em>' : ''}</li>
+            ${
+              pe.activeSlotAvailable && ap && !pe.setup?.isReindeerEngine
+                ? `<li><strong>Active Pet (Full BIN Tax ${ap.ahTaxPct || 3}%):</strong> ${esc(ap.name)} Lv.${ap.loLvl} (${fmtCoins(ap.buyPrice)}) → Lv.${ap.hiLvl} (${fmtCoins(ap.sellPrice)}) − ${fmtCoins(ap.ahTax)} BIN tax − ${fmtCoins(pe.chosenBoost.cost)} (${esc(pe.chosenBoost.name)}) = <strong class="val-gold">+${fmtCoins(Math.max(0, ap.netProfit - pe.chosenBoost.cost))} net</strong> (<span class="mono">${fmtCoins(pe.activeCpmx)}/1M XP</span>${!pe.isAlchemyBurst ? ` · ${pe.activeHoursPerPet}h/pet` : ''}) → <strong class="val-green">+${fmtCoins(pe.activeCph)}/hr</strong></li>`
+                : !pe.activeSlotAvailable
+                ? `<li><strong>Active Pet Slot:</strong> Reserved for your main ${esc(activePetModel.grindSkill)} pet (GDrag / Bal / Elephant / Flying Fish); passive XP flows strictly through Exp Share slot(s).</li>`
+                : `<li><strong>Reindeer + Heph Relic + Chim V Engine:</strong> Active slot holds Lv.100 Reindeer (+300 PG) for <span class="mono">402 PG (5.02×)</span>, feeding 3× Exp Share slots simultaneously!</li>`
+            }
+            ${
+              pe.isAlchemyBurst && pm.alchemySpeedVi
+                ? `<li><strong>Alchemy Speed VI Cost:</strong> E. Sugar Cane (${fmtCoins(pm.alchemySpeedVi.eCanePrice)}) + Glowstone − 17,499 NPC = <span class="mono">${fmtCoins(pm.alchemySpeedVi.netCostPerCane)}</span>/cane × ${pe.canesPerPet} canes = <strong class="val-red">−${fmtCoins(pe.brewCostPerPet)}/pet</strong> (${fmtCoins(pm.alchemySpeedVi.derpyBrewCostPerLv100Pet)} during Derpy). <span class="val-amber">Strictly capped by AH Lv.100 daily demand!</span></li>`
+                : ''
+            }
+            ${
+              sp && pe.shareSlots > 0
+                ? `<li><strong>Exp Share (${pe.shareSlots} slot${pe.shareSlots > 1 ? 's' : ''} @ ${pe.shareRatePct}%):</strong> ${esc(sp.name)} (Lv.${sp.loLvl}→${sp.hiLvl} net +${fmtCoins(sp.netProfit)}) — ${
+                    pe.useShareItem
+                      ? `<span class="val-green">EQUIP ${fmtCoins(pe.expSharePrice)} Exp Share Item</span> (+${fmtCoins(sp.netProfit)} &gt; ${fmtCoins(pe.expShareBreakEven)} break-even)`
+                      : `<span class="val-muted">USE FREE SLOT ONLY</span> (+${fmtCoins(sp.netProfit)} ≤ ${fmtCoins(pe.expShareBreakEven)} break-even)`
+                  } → ${pe.shareXpHrTotal}M XP/h = <strong class="val-green">+${fmtCoins(pe.shareCph)}/hr</strong></li>`
+                : `<li><strong>Exp Share:</strong> Disabled (check <em>Exp Share</em> above to include passive Exp Share slots).</li>`
+            }
+            ${
+              isPrimaryPet && activePetModel.extraLootHr > 0
+                ? `<li><strong>Side Loot / Drops:</strong> ${state.includePetSideLoot ? `+${fmtCoins(pe.sideLootCph)}/hr included (Pure Pet: ${fmtCoins(pe.purePetCph)}/hr → Total: ${fmtCoins(pe.totalCph)}/hr)` : `Excluded — showing Pure Pet Leveling profit (${fmtCoins(pe.purePetCph)}/hr)`}</li>`
+                : ''
+            }
+            ${activePetModel.note ? `<li>${esc(activePetModel.note)}</li>` : ''}
+          </ul>
+          ${
+            boostRows.length > 0
+              ? `<div style="margin-top:8px;">
+                   <div style="font-size:11px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Live 0.28 Boost Item Break-Even &amp; ROI Comparison (${esc(ap.name)} · G₀ = ${pe.g0} PG)</div>
+                   <div class="table-scroll" style="border:1px solid var(--border); border-radius:var(--radius-sm); overflow-x:auto;">
+                     <table class="wiki-drop-table">
+                       <thead>
+                         <tr>
+                           <th>Boost Item (Consumed)</th>
+                           <th class="num">Total PG</th>
+                           <th class="num">${pe.isAlchemyBurst ? 'Canes/Pet' : 'Pet XP/h'}</th>
+                           <th class="num">Item Cost</th>
+                           <th class="num">Active Coins/h</th>
+                         </tr>
+                       </thead>
+                       <tbody>
+                         ${boostRows
+                           .map(
+                             (r) => `
+                           <tr class="${r.isOptimal ? 'opt-row' : ''}">
+                             <td>
+                               ${esc(r.name)}
+                               ${r.isOptimal ? ' <span class="badge badge-gold" style="font-size:9px; padding:1px 4px;">OPTIMAL</span>' : ''}
+                               ${r.isSelected && !r.isOptimal ? ' <span class="badge badge-blue" style="font-size:9px; padding:1px 4px;">SELECTED</span>' : ''}
+                             </td>
+                             <td class="num">${r.pgTot} (${r.pgMult.toFixed(2)}×)</td>
+                             <td class="num">${pe.isAlchemyBurst ? `${r.canes} canes` : `${r.petXpHr}M`}</td>
+                             <td class="num ${r.cost > 5000000 ? 'val-red' : 'val-muted'}">${fmtCoins(r.cost)}</td>
+                             <td class="num ${r.activeCph >= 0 ? 'val-gold' : 'val-red'}">${r.activeCph >= 0 ? '' : ''}${fmtCoins(r.activeCph)}/h</td>
+                           </tr>
+                         `
+                           )
+                           .join('')}
+                       </tbody>
+                     </table>
+                   </div>
+                 </div>`
+              : ''
+          }
+          <div style="font-size:10.5px; color:var(--text-muted); margin-top:7px;">
+            <strong>0.28 Rules:</strong> Mining &amp; Fishing give <strong>1.5× Pet XP</strong> · Off-skill pets suffer a <strong>1/3× penalty</strong> (only beats on-skill when off-skill CPMX &gt; 3× on-skill) · Never feed <strong>Carrot Candies</strong> (~18.5M cost for 10M XP + permanently ruins BIN resale value!).
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   if (empD?.kismet) {
     const k = empD.kismet;
     deepIntelHtml += `
@@ -3495,6 +4129,17 @@ function renderDrawerBody() {
         state.datasetMode = b.dataset.ds;
         const sel = $('dataset-mode');
         if (sel) sel.value = state.datasetMode;
+        renderView();
+        renderDrawerBody();
+      })
+    );
+
+  $('drawer-body')
+    .querySelectorAll('button[data-pet-toggle]')
+    .forEach((b) =>
+      b.addEventListener('click', () => {
+        state.includePetLeveling = !state.includePetLeveling;
+        renderSubTabs();
         renderView();
         renderDrawerBody();
       })

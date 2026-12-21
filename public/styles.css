@@ -1377,6 +1377,25 @@ table.data-table {
   border-color: var(--gold);
 }
 
+.pet-subbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.wiki-drop-table tr.opt-row {
+  background: var(--gold-soft);
+}
+
+.wiki-drop-table tr.opt-row td:first-child {
+  font-weight: 600;
+}
+
 /* === RESPONSIVE === */
 @media (max-width: 1120px) {
   .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
